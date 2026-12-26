@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **38/38**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m4.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **44/44**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m5.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1 Core、M2 TDL2048 适配、M3 bench CLI/配对基线、M4 PolicyExpectimax 已落盘**；100 局 2-ply 标准配对显著；easy/hard 浅层 AI 已测；1000 局确认、hell/UI/Android 待做 |
+| 产品代码 | **M1 Core、M2 TDL、M3 bench、M4 Policy、M5 hell 生成器 + minimax AI 已落盘**；hell 100 局对贪心显著提升；1000 局确认、网页/Android 待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -132,6 +132,21 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M5 hell-v1 + minimax 对抗 AI
 
+**进度（2026-12-26）**：`src/core/deterministic_spawner.h` 接入 `Game`（hell 初始两格用标准 90/10、与同 seed std 开局相同；之后每步由注入的 `AdversarialSpawner` 决定，不耗 RNG）；`src/ai/adversarial_spawner.{h,cpp}` 枚举全部空格×{2,4}、最小化玩家即时最佳回应后的 `EvaluateBoard`，平局行优先/同格 2 先于 4；`src/ai/adversarial_advisor.{h,cpp}` 实现玩家 max / spawner min 的 minimax（depth1/2，不用 TDL/Policy 的随机期望，不调用 undo）；`src/ai/greedy_advisor` 仅作 hell 配对基线；CLI 支持 `--ai adversarial --ruleset hell-v1 --depth 1|2 --paired-greedy`。44 CTest 全过：100 随机板 spawner 对照暴力参考、hell/std 开局相同、推进/撤销重放、AI 合法/确定性/depth2、贪心基线合法性。
+
+**100 局固定种子实测（Release d078276，seeds-v1-100，单线程）**：
+
+| AI（hell-v1 同一 spawner） | 均分 | 最大方块 | 平均步数 | 每步均值 / p95 |
+|---|---:|---:|---:|---:|
+| AdversarialAdvisor depth1 | 1,216.68 | 256 | 110.96 | 2.32µs / 5µs |
+| 贪心 immediate baseline | 866.84 | 128 | 92.48 | ~0.02µs / 0µs |
+| AdversarialAdvisor depth2 | 2,164.2 | 512 | 174.81 | 107.58µs / 302µs |
+
+- depth1 对贪心：配对差 349.84，95% CI [251.47, 448.21]，为正显著。
+- depth2 对贪心：配对差 1,297.36，95% CI [1,112.35, 1,482.37]，为正显著；比 depth1 更强但耗时上升。
+- 报告：`evidence/hell-adversarial-d1-greedy-100.json` / `...d2-greedy-100.json`。
+- **未关闭**：AC-010/011 的 UI 端「人类始终可撤销」、UI 记录/展示与完整端到端证据要等 M6；当前 core 撤销与 AI 不调用 undo 已测。
+
 1. `AdversarialSpawner`（确定性）：初始两格标准随机 90/10、均匀、seed；之后每次枚举全部 `(空 c, v∈{2,4})`，以第一方 `Evaluate` 算 `M(c,v)=max(玩家合法一步) Evaluate(下一状态)`，选最小；平局固定（行优先、同格 2 先于 4）；初始后不耗 RNG。
 2. `Evaluate`（第一方、确定性）：先定义可解释的轻量 heuristic（empty/monotonicity/smoothness/corner/merge 等）；与 AI 共用；权重/S4 校准；禁止未声明状态。
 3. `AdversarialAdvisor`（minimax/alpha-beta 可选）：玩家 max、spawner min；先 1 步回应深度，测延迟/强度再调；返回合法步；**不调用 undo**；不借用 TDL/PolicyExpectimax 随机期望。
@@ -216,6 +231,6 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [ ] M2 TDL2048 适配：已落盘 + 20 局 2-ply 冒烟过；待 100 局/基线配对与 4-ply 性能 A/B
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
 - [ ] M4 easy/hard H2 + PolicyExpectimax（实现/单测/100 局基准完成；待用户试玩验收）
-- [ ] M5 hell 生成 + minimax AI
+- [x] M5 hell 生成 + minimax AI（核心/测试/100 局基准；UI 端撤销与记录待 M6）
 - [ ] M6/M7 前端
 - [ ] M8/M9 S5/S6

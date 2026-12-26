@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.10.0
+version: 0.11.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,15 +21,15 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core + M2 TDL 适配 + M3 bench/配对 + **M4 PolicyExpectimax 已落盘**（CTest 38 个全过，KIT 全绿）；下一步 **M5 hell-v1 确定性生成 + minimax 对抗 AI**（1000 局确认/4-ply 性能另行补证）。
+- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core + M2 TDL + M3 bench + M4 Policy + **M5 hell-v1 生成器/minimax AI 核心已落盘**（CTest 44 个全过，KIT 全绿）；下一步 **M6 Windows 网页 UI**（1000 局确认/4-ply 性能另行补证）。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.10.0（S3 Approved + KIT + M1/M2/M3 + M4 PolicyExpectimax，2026-12-26）。
+- **Version**：0.11.0（S3 Approved + KIT + M1~M5 core，2026-12-26/27）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`、`src/ai/`（含 PolicyExpectimax 与共享评估）、`src/bench/`、`src/cli/`、`tests/`（38 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。**尚无 UI/Android/hell 对抗实现**。权重 `4x6patt.w` 只在缓存，不入 Git。
-- **当前 baseline 事实**：旧 AI 文档约 7 万分只作历史、不记录为新基线；旧 normal 是 15% 生成 4，不是标准规则。本机 2-ply paired 100 局（seeds-v1-100，单线程，Release 342da92）：TDL 均分 393,240.56、中位 385,238、32768 到达率 31%、65536 为 0%、每步均值 20.92µs/p95 36µs；第一方 one-ply baseline 均分 4,990.56；配对差 388,250，95% CI [364,451.5, 412,048.5] 为正显著。`--threads 2` 逐局结果与单线程完全一致（TDL 桥接锁使无加速）。M4 Policy（Release 6e40496，100 局）：easy d1 均分 5,281.16/最大 1024；hard d1 4,118.76；easy d2 10,593/最大 2048；hard d2 8,603.32/最大 2048；均为第一方浅层启发式，不与 TDL 标准成绩混。400k SHOULD、1000 局确认、4-ply 基准尚未达成（4-ply 5 局试跑超 10 分钟终止）。报告在 `_tmp\AI-2048-2\evidence\`。旧 Android 无真机验收记录。
+- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`（含 `DeterministicSpawner` hook）、`src/ai/`（TDL/baseline/Policy/Adversarial/Greedy）、`src/bench/`、`src/cli/`、`tests/`（44 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。**尚无 UI/Android 实现**。权重 `4x6patt.w` 只在缓存，不入 Git。
+- **当前 baseline 事实**：旧 AI 文档约 7 万分只作历史、不记录为新基线；旧 normal 是 15% 生成 4，不是标准规则。标准 TDL 2-ply paired 100 局（Release 342da92）：均分 393,240.56、32768 到达率 31%、配对差 388,250，95% CI [364,451.5, 412,048.5] 显著；threads 2 逐局同单线程。M4 Policy 100 局：easy d1 5,281.16 / hard d1 4,118.76 / easy d2 10,593 / hard d2 8,603.32。**M5 hell（Release d078276，seeds-v1-100，单线程）**：AdversarialAdvisor depth1 均分 1,216.68、最大 256、110.96 步，对贪心 866.84/128/92.48，配对差 349.84 CI [251.47, 448.21] 显著；depth2 均分 2,164.2、最大 512、174.81 步，对同一贪心配对差 1,297.36 CI [1,112.35, 1,482.37] 显著；depth1 每步均值 2.32µs、depth2 107.58µs。这些不混标准表。400k SHOULD、1000 局确认、4-ply 基准未达成（4-ply 5 局超 10 分钟终止）。报告在 `_tmp\AI-2048-2\evidence\`。旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
-- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game、undo）+ TDL2048+ 适配 + `ai2048-cli bench`（tdl/baseline/policy；固定种子/统计/JSON 报告/配对 CI，`--threads` 结果确定）+ 第一方 one-ply baseline + **PolicyExpectimaxAdvisor**（easy/hard 真实 chance，depth1/2；已做 100 局基准）。没有 UI/Android/hell；`hell` Game 构造仍显式拒绝，M5 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
+- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game/undo、`DeterministicSpawner` hook、hell 规则）+ TDL 适配 + `ai2048-cli bench`（tdl/baseline/policy/adversarial；固定种子/统计/JSON 报告/配对 CI）+ PolicyExpectimaxAdvisor + **AdversarialSpawner/AdversarialAdvisor（hell 确定性最坏落点+数值/minimax depth1/2）** + greedy 对比基线。没有 UI/Android；hell 的 UI 撤销/记录展示待在 M6 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
 
 ## 3. Technology Stack（已批准，S1-R）
 
@@ -51,9 +51,9 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 - `docs/`：研究/规范/计划/后续需求架构测试等；已有：本计划、[TECH_RESEARCH.md](docs/TECH_RESEARCH.md)、[CODING_STANDARDS.md](docs/CODING_STANDARDS.md)、[ADR-001](docs/ADR/ADR-001-technology-stack.md)。
 - `src/core/`（已有）：4×4 规则、16×uint8 指数棋盘、PRNG、计分/终局、SpawnPolicy、Game/undo；不依赖 AI/UI/网络/线程。
-- `src/ai/`（已有）：`MoveAdvisor`、TDL2048+ 桥接/适配、共享评估、one-ply baseline、PolicyExpectimaxAdvisor；只依赖 core 公开接口。
+- `src/ai/`（已有）：`MoveAdvisor`、TDL2048+ 桥接/适配、共享评估、one-ply baseline、PolicyExpectimaxAdvisor、`AdversarialSpawner`/`AdversarialAdvisor`、greedy 基线；只依赖 core 公开接口。
 - `src/bench/`、`src/cli/`（已有）：固定种子跑批、统计/配对 CI、计时、JSON 报告、`ai2048-cli`。
-- `tests/`（已有）：GTest 单测、慢速参考对拍、固定种子回归、bench/policy 测试共 38 个 CTest。
+- `tests/`（已有）：GTest 单测、慢速参考对拍、固定种子回归、bench/policy/hell 测试共 44 个 CTest。
 - `third_party/tdl2048/`（已有）：锁定 MIT 上游源码/许可；不按第一方风格改写；GTest 只在构建 `_deps` 中。
 - `web/`、`android/`（计划）：升级后的网页 UI 与 Android 工程。
 - `benchmarks/`（已有 seeds-v1-100/1000）、`scripts/`（已有门禁脚本）、`docs/ADR/`（已有 ADR-001/002）。
@@ -67,7 +67,7 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 5. Commands
 
-**KIT 已真实落盘并在 2026-12-26 通过**（Debug+Release 构建、当前 `ctest` **38/38**、clang-tidy 首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
+**KIT 已真实落盘并在 2026-12-26/27 通过**（Debug+Release 构建、当前 `ctest` **44/44**、clang-tidy 首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
 
 ```text
 Full KIT gate:    & '.\scripts\kit-check.ps1' -Config both
@@ -82,6 +82,7 @@ Bench baseline:   & '.\build\windows-release\ai2048-cli.exe' bench --ai baseline
 Bench TDL paired: & '.\build\windows-release\ai2048-cli.exe' bench --ai tdl --weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\tdl-vs-baseline-100.json' --paired-baseline
 Bench policy easy: & '.\build\windows-release\ai2048-cli.exe' bench --ai policy --ruleset easy-v1 --depth 1 --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\policy-easy-v1-d1-100.json'
 Bench policy hard: & '.\build\windows-release\ai2048-cli.exe' bench --ai policy --ruleset hard-mix-v1 --depth 2 --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\policy-hard-mix-v1-d2-100.json'
+Bench hell paired: & '.\build\windows-release\ai2048-cli.exe' bench --ai adversarial --ruleset hell-v1 --depth 2 --paired-greedy --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\hell-adversarial-d2-greedy-100.json'
 Package/deliver:  (S6 定)
 基准：            above `ai2048-cli bench`; reports to a new path per run (atomic replace)
 TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' 2 20
