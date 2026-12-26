@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.11.0
+version: 0.12.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,15 +21,15 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core + M2 TDL + M3 bench + M4 Policy + **M5 hell-v1 生成器/minimax AI 核心已落盘**（CTest 44 个全过，KIT 全绿）；下一步 **M6 Windows 网页 UI**（1000 局确认/4-ply 性能另行补证）。
+- **阶段**：S2、S3 已获批；**S4 进行中**。M1~M5 核心 + **M6 Windows host/protocol/web UI 初版已落盘**（CTest 48 个全过，KIT 全绿）；下一步 **M7 Android 升级**（M6 用户试玩/动画细节验收、1000 局确认/4-ply 性能另行补证）。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.11.0（S3 Approved + KIT + M1~M5 core，2026-12-26/27）。
+- **Version**：0.12.0（S3 Approved + KIT + M1~M5 core + M6 Windows 网页初版，2026-12-27）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`（含 `DeterministicSpawner` hook）、`src/ai/`（TDL/baseline/Policy/Adversarial/Greedy）、`src/bench/`、`src/cli/`、`tests/`（44 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。**尚无 UI/Android 实现**。权重 `4x6patt.w` 只在缓存，不入 Git。
+- **当前已存在内容**：`docs/`（含实施计划、`WEB_UI.md`、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`（含 `DeterministicSpawner` hook）、`src/ai/`、`src/bench/`、`src/cli/`、`src/protocol/`、`src/host/`、`web/`、`scripts/web-smoke.ps1`、`tests/`（48 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。**尚无 Android 实现**。权重 `4x6patt.w` 只在缓存，不入 Git。
 - **当前 baseline 事实**：旧 AI 文档约 7 万分只作历史、不记录为新基线；旧 normal 是 15% 生成 4，不是标准规则。标准 TDL 2-ply paired 100 局（Release 342da92）：均分 393,240.56、32768 到达率 31%、配对差 388,250，95% CI [364,451.5, 412,048.5] 显著；threads 2 逐局同单线程。M4 Policy 100 局：easy d1 5,281.16 / hard d1 4,118.76 / easy d2 10,593 / hard d2 8,603.32。**M5 hell（Release d078276，seeds-v1-100，单线程）**：AdversarialAdvisor depth1 均分 1,216.68、最大 256、110.96 步，对贪心 866.84/128/92.48，配对差 349.84 CI [251.47, 448.21] 显著；depth2 均分 2,164.2、最大 512、174.81 步，对同一贪心配对差 1,297.36 CI [1,112.35, 1,482.37] 显著；depth1 每步均值 2.32µs、depth2 107.58µs。这些不混标准表。400k SHOULD、1000 局确认、4-ply 基准未达成（4-ply 5 局超 10 分钟终止）。报告在 `_tmp\AI-2048-2\evidence\`。旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
-- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game/undo、`DeterministicSpawner` hook、hell 规则）+ TDL 适配 + `ai2048-cli bench`（tdl/baseline/policy/adversarial；固定种子/统计/JSON 报告/配对 CI）+ PolicyExpectimaxAdvisor + **AdversarialSpawner/AdversarialAdvisor（hell 确定性最坏落点+数值/minimax depth1/2）** + greedy 对比基线。没有 UI/Android；hell 的 UI 撤销/记录展示待在 M6 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
+- **当前功能**：C++ core（四规则、固定种子 Game/undo、hell 确定性 spawner hook）+ TDL/Policy/Adversarial AI + `ai2048-cli bench`（tdl/baseline/policy/adversarial、JSON 报告与配对 CI）+ **Windows `ai2048-host`（loopback HTTP 静态 + WebSocket）+ `web/` UI**：四难度、键盘/触屏/按钮、AI 提示/自动演示、音效、按 ruleset 最高分、设置持久化、所有模式撤销（含 hell）；AI 异步，不阻塞 UI。尚无 Android，也未做用户试玩/逐格反向动画验收。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
 
 ## 3. Technology Stack（已批准，S1-R）
 
@@ -53,10 +53,11 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 - `src/core/`（已有）：4×4 规则、16×uint8 指数棋盘、PRNG、计分/终局、SpawnPolicy、Game/undo；不依赖 AI/UI/网络/线程。
 - `src/ai/`（已有）：`MoveAdvisor`、TDL2048+ 桥接/适配、共享评估、one-ply baseline、PolicyExpectimaxAdvisor、`AdversarialSpawner`/`AdversarialAdvisor`、greedy 基线；只依赖 core 公开接口。
 - `src/bench/`、`src/cli/`（已有）：固定种子跑批、统计/配对 CI、计时、JSON 报告、`ai2048-cli`。
-- `tests/`（已有）：GTest 单测、慢速参考对拍、固定种子回归、bench/policy/hell 测试共 44 个 CTest。
+- `src/protocol/`、`src/host/`（已有）：JSON 请求/snapshot 协议；本地 HTTP/WS host、共享 `Session`、异步 AI worker、错误映射。
+- `tests/`（已有）：GTest 单测、慢速参考对拍、固定种子回归、bench/policy/hell/protocol 测试共 48 个 CTest。
 - `third_party/tdl2048/`（已有）：锁定 MIT 上游源码/许可；不按第一方风格改写；GTest 只在构建 `_deps` 中。
-- `web/`、`android/`（计划）：升级后的网页 UI 与 Android 工程。
-- `benchmarks/`（已有 seeds-v1-100/1000）、`scripts/`（已有门禁脚本）、`docs/ADR/`（已有 ADR-001/002）。
+- `web/`（已有）：HTML/CSS/JS 页面，无规则回退、无外部运行时依赖；`android/`（计划）：升级后的 Android 工程。
+- `benchmarks/`（已有 seeds-v1-100/1000）、`scripts/`（已有门禁脚本与 `web-smoke.ps1`）、`docs/ADR/`（已有 ADR-001/002）。
 - **禁止写入**：旧仓库 `E:\DeepSeekProjects\AI-2048` 整棵树；任何未批准的 GPL/无许可证源码进入正式 `src/`；把缓存/权重/大表提交进 Git。
 
 ### 测试/缓存与工具位置
@@ -67,7 +68,7 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 5. Commands
 
-**KIT 已真实落盘并在 2026-12-26/27 通过**（Debug+Release 构建、当前 `ctest` **44/44**、clang-tidy 首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
+**KIT 已真实落盘并在 2026-12-27 通过**（Debug+Release 构建、当前 `ctest` **48/48**、54 个首方文件 clang-format/clang-tidy、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
 
 ```text
 Full KIT gate:    & '.\scripts\kit-check.ps1' -Config both
@@ -83,6 +84,8 @@ Bench TDL paired: & '.\build\windows-release\ai2048-cli.exe' bench --ai tdl --we
 Bench policy easy: & '.\build\windows-release\ai2048-cli.exe' bench --ai policy --ruleset easy-v1 --depth 1 --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\policy-easy-v1-d1-100.json'
 Bench policy hard: & '.\build\windows-release\ai2048-cli.exe' bench --ai policy --ruleset hard-mix-v1 --depth 2 --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\policy-hard-mix-v1-d2-100.json'
 Bench hell paired: & '.\build\windows-release\ai2048-cli.exe' bench --ai adversarial --ruleset hell-v1 --depth 2 --paired-greedy --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\hell-adversarial-d2-greedy-100.json'
+Web host:         & '.\build\windows-release\ai2048-host.exe' --port 47800 --web-root '.\web' --weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w'
+Web E2E smoke:    (host 运行时) & '.\scripts\web-smoke.ps1' -Port 47800
 Package/deliver:  (S6 定)
 基准：            above `ai2048-cli bench`; reports to a new path per run (atomic replace)
 TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' 2 20
@@ -131,6 +134,7 @@ TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\De
 
 - 项目计划：[docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)（Approved，v0.3.0）
 - 详细实施长计划：[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)（S4 Active）
+- Windows 网页运行/协议/验证：[docs/WEB_UI.md](docs/WEB_UI.md)
 - 第三方/权重清单：[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)（S4 Active）
 - 技术研究：[docs/TECH_RESEARCH.md](docs/TECH_RESEARCH.md)（Approved）
 - 编码规范：[docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)（Approved）

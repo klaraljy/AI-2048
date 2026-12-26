@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **44/44**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m5.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **48/48**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m6.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1 Core、M2 TDL、M3 bench、M4 Policy、M5 hell 生成器 + minimax AI 已落盘**；hell 100 局对贪心显著提升；1000 局确认、网页/Android 待做 |
+| 产品代码 | **M1~M5 核心 + M6 Windows host/protocol/web UI 初版已落盘**；48 CTest + Chrome CDP E2E；M6 用户试玩/动画验收、Android、S5/S6 待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -156,6 +156,13 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M6 Windows 网页 UI 升级
 
+**进度（2026-12-27）**：`src/protocol`（JSON 请求解析、snapshot/response 序列化）、`src/host/main.cpp`（loopback HTTP 静态 + RFC6455 WebSocket、每连接线程、Async AI worker/取消、状态共享 session）、`web/{index.html,styles.css,app.js}`（无第三方运行时、规则只在 core）已落盘；提交 `53f7d55`。48 CTest 全过（新增 4 个 protocol 测试）；KIT gate 54 首方文件 PASS。
+
+- 页面：四难度、分数/最高分按 ruleset 分开 localStorage、设置保存、键盘/WASD/hjkl/滑动/方向按钮、新游戏、AI 提示、自动演示可暂停、断线重连、音效、hell 也显示撤销按钮。
+- host：HTTP `/`、`/app.js`、`/styles.css`；WS 操作 `new_game/move/undo/state/list_rulesets/ai_move/cancel_ai`；AI 在 worker 线程，`state_seq`/generation 失效返回 `stale_ai`。
+- 实测：`scripts/web-smoke.ps1` 全 PASS（标准/简单/地狱、move/undo、TDL/easy/hell AI 路径、错误码）；真实 TDL 权重经 host `ai_move -> tdl2048+2p`；无头 Chrome CDP 点击方向/撤销/AI 提示/难度切换全 PASS，截图 `web-ui-1280.png`。
+- 限制（如实）：进行中棋盘刷新后不保留（仅最高分/设置保留）；撤销为闪烁/缩放反馈而非旧 UI 的逐格反向滑动；UI 无 seed 输入框；用户实机试玩与视觉细节验收未进行。详细协议/运行方式见 `docs/WEB_UI.md`。
+
 1. `src/protocol`: 传输无关 DTO + JSON codec（new_game/move/undo/state/ai_move/cancel_ai/list_rulesets）；版本化。
 2. `src/host`: loopback HTTP 静态资源 + WebSocket；`GameSession` 单写者；AI 工作线程+state_seq 取消；错误映射；不暴露远程。
 3. `web/`: 只负责显示/输入/动画/音效/settings；保留旧功能（键盘/触屏/撤销动画/最高分/音效/三组选项/AI 提示/自动演示）；无规则回退、无 JS 权重表。
@@ -232,5 +239,6 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
 - [ ] M4 easy/hard H2 + PolicyExpectimax（实现/单测/100 局基准完成；待用户试玩验收）
 - [x] M5 hell 生成 + minimax AI（核心/测试/100 局基准；UI 端撤销与记录待 M6）
-- [ ] M6/M7 前端
+- [ ] M6 Windows 网页端（host/protocol/UI 初版与自动化 E2E 完成；待用户实机试玩、逐格反向动画等体验验收）
+- [ ] M7 Android 升级
 - [ ] M8/M9 S5/S6
