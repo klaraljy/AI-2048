@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.8.0
+version: 0.9.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,15 +21,15 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core 已完成；**M2 TDL2048 适配已落盘并跑通 100 局 2-ply 标准实测**（均分 393,240.6、中位 385,492，CTest 仍 25 个全过，KIT 全绿）；下一步 **M3 bench CLI + 第一方基线配对**。
+- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core + M2 TDL 适配已完成；**M3 bench CLI/报告/第一方基线配对已落盘**（CTest 33 个全过，KIT 全绿）；下一步 **M4 easy/hard PolicyExpectimax**（M3 的 1000 局确认/4-ply 性能另行补证）。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.8.0（S3 Approved + KIT + M1 core + M2 TDL adapter smoke，2026-12-26）。
+- **Version**：0.9.0（S3 Approved + KIT + M1/M2 + M3 bench CLI，2026-12-26）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/`、`tests/core/`、`src/ai/{move_advisor,tdl2048_advisor,tdl2048_bridge,tdl2048_upstream_bridge}`、`tests/ai/tdl2048_weight_smoke.cpp`、`third_party/tdl2048/`（MIT 源码）与 `build/`（已忽略）。**尚无 CLI/UI/Android/hell 对抗实现**。权重 `4x6patt.w` 只在缓存 `E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w`，不入 Git。
-- **当前 baseline 事实**：旧 AI 文档约 7 万分（3 局小样本，未复验）**只作历史、不记录为新基线**；旧 normal 实际为 15% 生成 4，**不是标准规则**。TDL2048+ 已在本机构建/运行：2-ply seeds 0..99 均分 393,240.6、中位 385,492、每步约 41.8µs；4-ply ×5 局试跑超 10 分钟未完成（已终止，不作成绩）；没有第一方基线配对；旧 Android 无真机验收记录。
+- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`、`src/ai/`、`src/bench/`、`src/cli/`、`tests/`、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。**尚无 UI/Android/hell 对抗实现**。权重 `4x6patt.w` 只在缓存，不入 Git。
+- **当前 baseline 事实**：旧 AI 文档约 7 万分只作历史、不记录为新基线；旧 normal 是 15% 生成 4，不是标准规则。本机 2-ply paired 100 局（seeds-v1-100，单线程，Release 342da92）：TDL 均分 393,240.56、中位 385,238、32768 到达率 31%、65536 为 0%、每步均值 20.92µs/p95 36µs；第一方 one-ply baseline 均分 4,990.56；配对差 388,250，95% CI [364,451.5, 412,048.5] 为正显著。`--threads 2` 逐局结果与单线程完全一致（TDL 桥接锁使无加速）。400k SHOULD、1000 局确认、4-ply 基准尚未达成（4-ply 5 局试跑超 10 分钟终止）。报告在 `_tmp\AI-2048-2\evidence\tdl-vs-baseline-100.json` / `...-t2.json`。旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
-- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game、undo）+ TDL2048+ 4x6patt 2-ply 标准 AI 适配（core 校验合法步、映射测试、100 局冒烟）；有手工 `ai2048_tdl_weight_smoke.exe`；无正式 CLI/UI/Android/hell。hell `Game::New` 当前显式拒绝，M5 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
+- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game、undo）+ TDL2048+ 适配 + `ai2048-cli bench`（固定种子/统计/JSON 报告/配对 CI，支持 `--threads` 且逐局确定）+ 第一方 one-ply expectimax baseline。没有 UI/Android/hell；`hell` Game 构造仍显式拒绝，M5 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
 
 ## 3. Technology Stack（已批准，S1-R）
 
@@ -52,11 +52,11 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 - `docs/`：研究/规范/计划/后续需求架构测试等；已有：本计划、[TECH_RESEARCH.md](docs/TECH_RESEARCH.md)、[CODING_STANDARDS.md](docs/CODING_STANDARDS.md)、[ADR-001](docs/ADR/ADR-001-technology-stack.md)。
 - `src/core/`（已有）：4×4 规则、16×uint8 指数棋盘、PRNG、计分/终局、SpawnPolicy、Game/undo；不依赖 AI/UI/网络/线程。
 - `src/ai/`（已有）：`MoveAdvisor`、TDL2048+ 桥接/适配（2-ply 已实测）；只依赖 core 公开接口；不另写第二套规则。
-- `src/bench/`、`src/cli/`（计划）：固定种子跑批、统计、计时、报告。
-- `tests/`（计划）：GTest 单测、慢速参考对拍、固定种子回归。
+- `src/bench/`、`src/cli/`（已有）：固定种子跑批、统计/配对 CI、计时、JSON 报告、`ai2048-cli`。
+- `tests/`（已有）：GTest 单测、慢速参考对拍、固定种子回归、bench 测试共 33 个 CTest。
 - `third_party/tdl2048/`（已有）：锁定 MIT 上游源码/许可；不按第一方风格改写；GTest 只在构建 `_deps` 中。
 - `web/`、`android/`（计划）：升级后的网页 UI 与 Android 工程。
-- `benchmarks/`、`scripts/`、`docs/ADR/`（计划/已有）：种子集、门禁脚本、后续 ADR。
+- `benchmarks/`（已有 seeds-v1-100/1000）、`scripts/`（已有门禁脚本）、`docs/ADR/`（已有 ADR-001/002）。
 - **禁止写入**：旧仓库 `E:\DeepSeekProjects\AI-2048` 整棵树；任何未批准的 GPL/无许可证源码进入正式 `src/`；把缓存/权重/大表提交进 Git。
 
 ### 测试/缓存与工具位置
@@ -67,7 +67,7 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 5. Commands
 
-**KIT 已真实落盘并在 2026-12-26 通过**（Debug+Release 构建、当前 `ctest` **25/25**、clang-tidy 全部首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
+**KIT 已真实落盘并在 2026-12-26 通过**（Debug+Release 构建、当前 `ctest` **33/33**、clang-tidy 首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
 
 ```text
 Full KIT gate:    & '.\scripts\kit-check.ps1' -Config both
@@ -77,9 +77,11 @@ Full test:        & 'D:\Codex Tools\CMake\cmake-3.31.6-windows-x86_64\bin\ctest.
 Targeted test:    & 'D:\Codex Tools\CMake\cmake-3.31.6-windows-x86_64\bin\ctest.exe' --preset windows-release -R <regex> --no-tests=error
 Format/check:     & 'D:\Codex Tools\LLVM\bin\clang-format.exe' --dry-run --Werror --style=file <first-party file>
 Static analysis:  & 'D:\Codex Tools\LLVM\bin\clang-tidy.exe' -p build\windows-release --quiet --extra-arg-before=--driver-mode=g++ --extra-arg-before=--target=x86_64-w64-mingw32 <file>
-Run:              (尚无可玩 CLI/UI；当前只有 ai2048_kit_tests.exe、ai2048_core_tests.exe 测试程序)
+CLI version:      & '.\build\windows-release\ai2048-cli.exe' version
+Bench baseline:   & '.\build\windows-release\ai2048-cli.exe' bench --ai baseline --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\bench-output\baseline.json'
+Bench TDL paired: & '.\build\windows-release\ai2048-cli.exe' bench --ai tdl --weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' --seeds '.\benchmarks\seeds-v1-100.txt' --out 'E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\tdl-vs-baseline-100.json' --paired-baseline
 Package/deliver:  (S6 定)
-基准：            (S4 再定精确命令；未运行不得写成通过)
+基准：            above `ai2048-cli bench`; reports to a new path per run (atomic replace)
 TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' 2 20
 ```
 
