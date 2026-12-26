@@ -1,0 +1,304 @@
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+#include "ai/baseline_advisor.h"
+#include "ai/tdl2048_advisor.h"
+#include "bench/benchmark.h"
+#include "bench/platform.h"
+#include "bench/report.h"
+#include "bench/seeds.h"
+#include "core/ruleset.h"
+
+#ifndef AI2048_GIT_COMMIT
+#define AI2048_GIT_COMMIT "unknown"
+#endif
+#ifndef AI2048_BUILD_TYPE
+#define AI2048_BUILD_TYPE "unknown"
+#endif
+#ifndef AI2048_APP_VERSION
+#define AI2048_APP_VERSION "unknown"
+#endif
+
+namespace ai = ai2048::ai;
+namespace bench = ai2048::bench;
+namespace core = ai2048::core;
+
+namespace {
+
+constexpr int kDefaultDepthPly = 2;
+constexpr int kMinDepthPly = 1;
+constexpr int kMaxDepthPly = 12;
+constexpr std::size_t kDefaultThreads = 1;
+constexpr std::size_t kMaxThreads = 64;
+constexpr double kBytesPerMiB = 1048576.0;
+constexpr int kDecimalBase = 10;
+
+struct BenchCliOptions {
+  std::string ai = "tdl";
+  std::string ruleset = "std-v1";
+  int depth_ply = kDefaultDepthPly;
+  std::size_t threads = kDefaultThreads;
+  std::size_t limit = 0;
+  std::filesystem::path weights_path;
+  std::filesystem::path seeds_path;
+  std::filesystem::path out_path;
+  bool paired_baseline = false;
+};
+
+void PrintUsage(std::ostream& out) {
+  out << "ai2048-cli " << AI2048_APP_VERSION << " (commit " << AI2048_GIT_COMMIT << ")\n";
+  out << "Usage:\n";
+  out << "  ai2048-cli version\n";
+  out << "  ai2048-cli bench --ai tdl|baseline --seeds <seed-file> --out <report.json>\n";
+  out << "      [--ruleset std-v1] [--depth 2] [--threads 1] [--limit N]\n";
+  out << "      [--weights <4x6patt.w>] [--paired-baseline]\n";
+  out << "\n";
+  out << "Note: bench currently supports ruleset std-v1 only; easy/hard/hell are added in later "
+         "M4/M5 slices.\n";
+  out << "      --paired-baseline runs the first-party one-ply baseline on the same seeds and adds "
+         "a 95% CI.\n";
+}
+
+[[nodiscard]] std::string NextValue(const std::span<char*>& args, std::size_t* index,
+                                    const std::string& flag) {
+  if (*index + 1U >= args.size()) {
+    throw std::runtime_error("missing value for " + flag);
+  }
+  ++(*index);
+  return std::string(args[*index]);
+}
+
+[[nodiscard]] std::size_t ParseSize(std::string_view text, const std::string& name) {
+  std::size_t consumed = 0;
+  unsigned long long value = 0;
+  try {
+    value = std::stoull(std::string(text), &consumed, kDecimalBase);
+  } catch (const std::exception&) {
+    throw std::runtime_error("invalid " + name + ": " + std::string(text));
+  }
+  if (consumed != text.size()) {
+    throw std::runtime_error("invalid " + name + ": " + std::string(text));
+  }
+  return static_cast<std::size_t>(value);
+}
+
+[[nodiscard]] BenchCliOptions ParseBenchOptions(const std::span<char*>& args) {
+  BenchCliOptions options;
+  for (std::size_t index = 2U; index < args.size(); ++index) {
+    const std::string flag = args[index];
+    if (flag == "--ai") {
+      options.ai = NextValue(args, &index, flag);
+    } else if (flag == "--ruleset") {
+      options.ruleset = NextValue(args, &index, flag);
+    } else if (flag == "--depth") {
+      options.depth_ply = static_cast<int>(ParseSize(NextValue(args, &index, flag), "depth"));
+    } else if (flag == "--threads") {
+      options.threads = ParseSize(NextValue(args, &index, flag), "threads");
+    } else if (flag == "--limit") {
+      options.limit = ParseSize(NextValue(args, &index, flag), "limit");
+    } else if (flag == "--weights") {
+      options.weights_path = NextValue(args, &index, flag);
+    } else if (flag == "--seeds") {
+      options.seeds_path = NextValue(args, &index, flag);
+    } else if (flag == "--out") {
+      options.out_path = NextValue(args, &index, flag);
+    } else if (flag == "--paired-baseline") {
+      options.paired_baseline = true;
+    } else if (flag == "--help" || flag == "-h") {
+      PrintUsage(std::cout);
+      std::exit(0);
+    } else {
+      throw std::runtime_error("unknown option: " + flag);
+    }
+  }
+  if (options.ai != "tdl" && options.ai != "baseline") {
+    throw std::runtime_error("--ai must be tdl or baseline");
+  }
+  if (options.ruleset != "std-v1") {
+    throw std::runtime_error("bench currently supports only --ruleset std-v1");
+  }
+  if (options.depth_ply < kMinDepthPly || options.depth_ply > kMaxDepthPly) {
+    throw std::runtime_error("depth must be in [1, 12]");
+  }
+  if (options.threads == 0U || options.threads > kMaxThreads) {
+    throw std::runtime_error("threads must be in [1, 64]");
+  }
+  if (options.seeds_path.empty() || options.out_path.empty()) {
+    throw std::runtime_error("--seeds and --out are required");
+  }
+  if ((options.ai == "tdl" || options.paired_baseline) && options.weights_path.empty()) {
+    throw std::runtime_error("--weights is required for tdl or --paired-baseline");
+  }
+  if (options.ai == "baseline" && options.paired_baseline) {
+    throw std::runtime_error("--paired-baseline requires --ai tdl");
+  }
+  return options;
+}
+
+[[nodiscard]] std::string CompilerLabel() {
+  return std::string("GCC ") + __VERSION__ + ", C++ " + std::to_string(__cplusplus);
+}
+
+void PrintSummary(const bench::ArmRun& run) {
+  const bench::ArmSummary summary = bench::SummarizeArm(run);
+  std::cout << "arm=" << run.name << " games=" << summary.games
+            << " mean_score=" << summary.mean_score << " median_score=" << summary.median_score
+            << " p10=" << summary.p10_score << " p90=" << summary.p90_score
+            << " max_tile=" << summary.max_tile << " avg_steps=" << summary.avg_steps
+            << " mean_move_us=" << summary.mean_move_us << " p95_move_us=" << summary.p95_move_us
+            << " p99_move_us=" << summary.p99_move_us << "\n";
+}
+
+int RunBench(const std::span<char*>& args) {
+  const BenchCliOptions options = ParseBenchOptions(args);
+  const auto start_time = std::chrono::steady_clock::now();
+  std::string error;
+  auto seed_set = bench::LoadSeedSet(options.seeds_path, &error);
+  if (!seed_set.has_value()) {
+    std::cerr << "seed set error: " << error << "\n";
+    return 1;
+  }
+  if (options.limit != 0U && seed_set->seeds.size() > options.limit) {
+    seed_set->seeds.resize(options.limit);
+  }
+
+  std::optional<ai::Tdl2048Advisor> tdl_advisor;
+  ai::BaselineAdvisor baseline_advisor;
+  if (options.ai == "tdl" || options.paired_baseline) {
+    tdl_advisor =
+        ai::Tdl2048Advisor::Create(options.weights_path.string(), options.depth_ply, &error);
+    if (!tdl_advisor.has_value()) {
+      std::cerr << "TDL advisor error: " << error << "\n";
+      return 1;
+    }
+  }
+  const auto load_end = std::chrono::steady_clock::now();
+  const std::uint64_t load_ms = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(load_end - start_time).count());
+
+  std::vector<bench::ArmSpec> specs;
+  if (options.ai == "tdl") {
+    if (!tdl_advisor.has_value()) {
+      std::cerr << "TDL advisor is not available\n";
+      return 1;
+    }
+    specs.push_back(
+        {"tdl2048-4x6patt-expectimax",
+         "TDL2048+ commit a99f620 4x6patt expectimax; depth=" + std::to_string(options.depth_ply) +
+             "p; per-query cache refresh; high tiles rank-downgraded",
+         &*tdl_advisor, core::RulesetId::kStdV1});
+  } else {
+    specs.push_back({"first-party-one-ply-baseline",
+                     "first-party one-ply expectimax with std-v1 spawn weights and board heuristic",
+                     &baseline_advisor, core::RulesetId::kStdV1});
+  }
+  if (options.paired_baseline) {
+    specs.push_back({"first-party-one-ply-baseline",
+                     "first-party one-ply expectimax with std-v1 spawn weights and board heuristic",
+                     &baseline_advisor, core::RulesetId::kStdV1});
+  }
+
+  std::vector<bench::ArmRun> arms;
+  arms.reserve(specs.size());
+  for (const bench::ArmSpec& spec : specs) {
+    auto run = bench::RunArm(spec, seed_set->seeds, options.threads, &error);
+    if (!run.has_value()) {
+      std::cerr << "benchmark error: " << error << "\n";
+      return 1;
+    }
+    arms.push_back(std::move(run.value()));
+  }
+
+  std::optional<bench::PairedComparison> paired;
+  if (options.paired_baseline) {
+    paired = bench::ComparePaired(arms[0], arms[1], &error);
+    if (!paired.has_value()) {
+      std::cerr << "paired comparison error: " << error << "\n";
+      return 1;
+    }
+  }
+  const auto end_time = std::chrono::steady_clock::now();
+  bench::BenchmarkReport report;
+  report.app_version = AI2048_APP_VERSION;
+  report.git_commit = AI2048_GIT_COMMIT;
+  report.build_type = AI2048_BUILD_TYPE;
+  report.compiler = CompilerLabel();
+  report.ruleset = options.ruleset;
+  report.seed_set_name = seed_set->name;
+  report.seed_sha256 = seed_set->sha256;
+  report.seed_count = seed_set->seeds.size();
+  report.threads = options.threads;
+  report.logical_cpus = static_cast<std::size_t>(std::thread::hardware_concurrency());
+  report.load_ms = load_ms;
+  report.wall_ms = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count());
+  report.peak_working_set_bytes = bench::PeakWorkingSetBytes();
+  report.generated_epoch_ms =
+      static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                     std::chrono::system_clock::now().time_since_epoch())
+                                     .count());
+  for (bench::ArmRun& run : arms) {
+    PrintSummary(run);
+    report.arms.push_back(std::move(run));
+  }
+  report.paired = paired;
+  if (!bench::WriteReportJson(report, options.out_path, &error)) {
+    std::cerr << "report write error: " << error << "\n";
+    return 1;
+  }
+  if (paired.has_value()) {
+    std::cout << "paired_diff=" << paired->mean_diff << " ci95=[" << paired->ci95_low << ", "
+              << paired->ci95_high
+              << "] significant_positive=" << (paired->significant_positive ? "true" : "false")
+              << "\n";
+  }
+  std::cout << "report=" << options.out_path.string() << " wall_ms=" << report.wall_ms
+            << " load_ms=" << report.load_ms
+            << " peak_ws_mb=" << (static_cast<double>(report.peak_working_set_bytes) / kBytesPerMiB)
+            << "\n";
+  return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const std::span<char*> args(argv, static_cast<std::size_t>(argc));
+  try {
+    if (args.size() < 2U) {
+      PrintUsage(std::cout);
+      return 2;
+    }
+    const std::string command = args[1];
+    if (command == "--help" || command == "-h" || command == "help") {
+      PrintUsage(std::cout);
+      return 0;
+    }
+    if (command == "version") {
+      std::cout << "ai2048-cli " << AI2048_APP_VERSION << " commit=" << AI2048_GIT_COMMIT
+                << " build=" << AI2048_BUILD_TYPE << " compiler=" << CompilerLabel() << "\n";
+      return 0;
+    }
+    if (command == "bench") {
+      return RunBench(args);
+    }
+    std::cerr << "unknown command: " << command << "\n";
+    PrintUsage(std::cerr);
+    return 2;
+  } catch (const std::exception& exception) {
+    std::cerr << "error: " << exception.what() << "\n";
+    return 2;
+  }
+}
