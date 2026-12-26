@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>AI-2048-2 · 本地 AI 工作台</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <div class="brand">
+          <p class="eyebrow">C++20 CORE · OFFLINE ENGINE</p>
+          <h1>AI-2048-2</h1>
+          <p class="subtitle">四种规则，一颗 C++ 核心。人类始终可以撤销，AI 永远不碰撤销。</p>
+        </div>
+        <div class="scoreboard" aria-live="polite">
+          <div class="score-card">
+            <span>当前分数</span>
+            <strong id="score">0</strong>
+          </div>
+          <div class="score-card best">
+            <span id="bestLabel">最高 · 中等</span>
+            <strong id="best">0</strong>
+          </div>
+        </div>
+      </header>
+
+      <section class="toolbar card" aria-label="游戏设置">
+        <label class="field">
+          <span>难度</span>
+          <select id="difficulty">
+            <option value="normal">中等 · 原版 2048</option>
+            <option value="easy">简单 · 5% 出 4</option>
+            <option value="hard">困难 · H2 混合</option>
+            <option value="hell">地狱 · 最坏落点</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>AI 强度</span>
+          <select id="strength">
+            <option value="normal">标准</option>
+            <option value="strong">强（更深搜索）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>AI 速度</span>
+          <select id="speed">
+            <option value="120">快</option>
+            <option value="320">标准</option>
+            <option value="650">慢</option>
+          </select>
+        </label>
+        <label class="switch">
+          <input id="sound" type="checkbox" checked />
+          <span>音效</span>
+        </label>
+        <button id="newGame" class="btn primary" type="button">新游戏</button>
+      </section>
+
+      <section class="play-area">
+        <div class="board-shell">
+          <div id="board" class="board" role="grid" aria-label="2048 棋盘" tabindex="0"></div>
+          <div id="overlay" class="overlay hidden" role="status">
+            <div class="overlay-card">
+              <p class="eyebrow">GAME OVER</p>
+              <h2 id="overlayTitle">这局结束了</h2>
+              <p id="overlayText"></p>
+              <button id="overlayNew" class="btn primary" type="button">再来一局</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side card" aria-label="AI 与操作">
+          <div class="side-heading">
+            <div>
+              <p class="eyebrow">ASSISTANT</p>
+              <h2>AI 助手</h2>
+            </div>
+            <span id="engineBadge" class="badge">连接中</span>
+          </div>
+
+          <div class="ai-actions">
+            <button id="hint" class="btn" type="button">AI 提示</button>
+            <button id="auto" class="btn" type="button">AI 自动演示</button>
+            <button id="undo" class="btn ghost" type="button">撤销一步</button>
+          </div>
+
+          <div id="hintBadge" class="hint-badge">AI 建议会显示在这里</div>
+
+          <div class="dpad" aria-label="方向按钮">
+            <span></span>
+            <button class="dpad-btn" data-dir="up" type="button" aria-label="向上">↑</button>
+            <span></span>
+            <button class="dpad-btn" data-dir="left" type="button" aria-label="向左">←</button>
+            <button class="dpad-btn" data-dir="down" type="button" aria-label="向下">↓</button>
+            <button class="dpad-btn" data-dir="right" type="button" aria-label="向右">→</button>
+          </div>
+
+          <p class="helper">
+            方向键 / WASD / hjkl，或在棋盘上滑动。撤销在所有模式（包括地狱）始终可用。
+          </p>
+        </aside>
+      </section>
+
+      <div id="status" class="status" role="status">正在连接本地引擎…</div>
+
+      <footer class="footer">
+        <span>核心：C++20 · 规则：std-v1 / easy-v1 / hard-mix-v1 / hell-v1</span>
+        <span>只连接本机 loopback；无规则回退、无外部网络请求</span>
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

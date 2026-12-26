@@ -73,6 +73,19 @@ if(WIN32)
   target_link_libraries(ai2048_bench PRIVATE bcrypt psapi)
 endif()
 
+add_library(ai2048_protocol STATIC src/protocol/protocol.cpp)
+target_include_directories(ai2048_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ai2048_protocol PUBLIC ai2048_core ai2048_compile_options)
+
+if(WIN32)
+  add_executable(ai2048_host src/host/main.cpp)
+  set_target_properties(ai2048_host PROPERTIES OUTPUT_NAME "ai2048-host")
+  target_link_libraries(
+    ai2048_host
+    PRIVATE ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options Threads::Threads ws2_32 bcrypt
+  )
+endif()
+
 set(AI2048_GIT_COMMIT "unknown")
 execute_process(
   COMMAND git rev-parse --short HEAD
@@ -150,9 +163,15 @@ if(BUILD_TESTING)
     ai2048_bench_tests
     PRIVATE ai2048_bench GTest::gtest_main ai2048_compile_options
   )
+  add_executable(ai2048_protocol_tests tests/protocol/protocol_test.cpp)
+  target_link_libraries(
+    ai2048_protocol_tests
+    PRIVATE ai2048_protocol GTest::gtest_main ai2048_compile_options
+  )
 
   include(GoogleTest)
   gtest_discover_tests(ai2048_kit_tests)
   gtest_discover_tests(ai2048_core_tests)
   gtest_discover_tests(ai2048_bench_tests)
+  gtest_discover_tests(ai2048_protocol_tests)
 endif()
