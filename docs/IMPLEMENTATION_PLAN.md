@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **33/33**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m3.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **38/38**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m4.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1 Core、M2 TDL2048 适配、M3 bench CLI/配对基线已落盘**；100 局 2-ply 配对显著；1000 局确认、easy/hard/hell/UI/Android 待做 |
+| 产品代码 | **M1 Core、M2 TDL2048 适配、M3 bench CLI/配对基线、M4 PolicyExpectimax 已落盘**；100 局 2-ply 标准配对显著；easy/hard 浅层 AI 已测；1000 局确认、hell/UI/Android 待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -110,6 +110,17 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 4. **Done**：同配置复跑逐局一致；100 局决策/1000 局确认实际跑通；报告元数据齐全（commit/ruleset/AI 配置/种子哈希/线程数/构建类型/机器）。
 
 ### M4 easy/hard 生成与 PolicyExpectimax
+
+**进度（2026-12-26）**：`src/ai/policy_expectimax_advisor.{h,cpp}` + 共享 `board_evaluation` 已落盘。chance 节点严格从 `core::ComputeSpawnWeights(board, ruleset)` 枚举，不使用 TDL 0.9/0.1；深度为玩家步数 1/2；CLI 支持 `--ai policy --ruleset easy-v1|hard-mix-v1 [--depth 1|2]`。38 CTest 全过：新的参考对拍、hard/std 权重决策区分样例、std policy=第一方 baseline、depth2 合法/确定性。100 局固定种子基准（Release 6e40496，seeds-v1-100，单线程）：
+
+| AI | 均分 | 中位 | p10/p90 | 最大方块 | 平均步数 | 每步均值/p95 |
+|---|---:|---:|---:|---:|---:|---:|
+| easy-v1 policy depth1 | 5,281.16 | 4,950 | 2,846.4 / 10,300.4 | 1024 | 387.05 | 2.77µs / 5µs |
+| hard-mix-v1 policy depth1 | 4,118.76 | 3,384 | 1,566.4 / 6,638.4 | 1024 | 288.53 | 3.23µs / 6µs |
+| easy-v1 policy depth2 | 10,593 | 9,376 | 3,652.8 / 16,276.4 | 2048 | 680.92 | 121.99µs / 278µs |
+| hard-mix-v1 policy depth2 | 8,603.32 | 7,232 | 3,703.2 / 14,145.2 | 2048 | 520.35 | 128.22µs / 293µs |
+
+报告：`evidence/policy-{easy-v1,hard-mix-v1}-d{1,2}-100.json`。这些是**浅层第一方 policy-aware AI** 的初版成绩，不与 TDL 标准成绩混表；用户对 hard 的试玩验收（AC-005 最后一项）尚未进行。1000 局确认仍未跑。
 
 1. 按已批准 `REQUIREMENTS §3.1`：
    - `normal/std-v1`: p4=10%，均匀；`easy-v1`: p4=5%，均匀。
@@ -204,7 +215,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [x] M1 完整 gate + 本地提交（2026-12-26）
 - [ ] M2 TDL2048 适配：已落盘 + 20 局 2-ply 冒烟过；待 100 局/基线配对与 4-ply 性能 A/B
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
-- [ ] M4 easy/hard H2 + PolicyExpectimax
+- [ ] M4 easy/hard H2 + PolicyExpectimax（实现/单测/100 局基准完成；待用户试玩验收）
 - [ ] M5 hell 生成 + minimax AI
 - [ ] M6/M7 前端
 - [ ] M8/M9 S5/S6
