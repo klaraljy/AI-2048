@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.7.0
+version: 0.8.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,15 +21,15 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已于 2026-12-26 获批；**S4 进行中**。KIT + **M1 Core 已完成**（board/rng/rules/ruleset/spawn_policy/game；H2 整数权重、normal/easy/hard 固定种子、undo；**25 个 CTest 全过**，KIT 全绿）；下一步 **M2 TDL2048 标准主线适配**。
+- **阶段**：S2、S3 已获批；**S4 进行中**。KIT + M1 Core 已完成；**M2 TDL2048 适配已落盘并跑通 100 局 2-ply 标准实测**（均分 393,240.6、中位 385,492，CTest 仍 25 个全过，KIT 全绿）；下一步 **M3 bench CLI + 第一方基线配对**。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.7.0（S3 Approved + KIT + M1 core，2026-12-26）。
+- **Version**：0.8.0（S3 Approved + KIT + M1 core + M2 TDL adapter smoke，2026-12-26）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含详细实施计划）、根 `AGENTS.md`、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/{board,rng,rules,ruleset,spawn_policy,game}`、`tests/core/` 与 `build/`（已忽略）。**尚无 AI/CLI/UI/Android/hell 对抗实现**。KIT 日志：`evidence\kit-check-m1b.log`。
-- **当前 baseline 事实**：旧 AI 文档约 7 万分（3 局小样本，未复验）**只作历史、不记录为新基线**；旧 normal 实际为 15% 生成 4（见下），**不是标准规则**；TDL2048+ 尚未在本机构建/运行；旧 Android 无真机验收记录。
+- **当前已存在内容**：`docs/`（含实施计划、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/`、`tests/core/`、`src/ai/{move_advisor,tdl2048_advisor,tdl2048_bridge,tdl2048_upstream_bridge}`、`tests/ai/tdl2048_weight_smoke.cpp`、`third_party/tdl2048/`（MIT 源码）与 `build/`（已忽略）。**尚无 CLI/UI/Android/hell 对抗实现**。权重 `4x6patt.w` 只在缓存 `E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w`，不入 Git。
+- **当前 baseline 事实**：旧 AI 文档约 7 万分（3 局小样本，未复验）**只作历史、不记录为新基线**；旧 normal 实际为 15% 生成 4，**不是标准规则**。TDL2048+ 已在本机构建/运行：2-ply seeds 0..99 均分 393,240.6、中位 385,492、每步约 41.8µs；4-ply ×5 局试跑超 10 分钟未完成（已终止，不作成绩）；没有第一方基线配对；旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
-- **当前功能**：只有 C++ core 静态库与测试（标准 4×4 规则、normal/easy/hard 随机生成权重、固定种子 Game、undo）。无 CLI/UI/AI/Android；hell 的 Game 初始化在 M5 才接入（当前显式拒绝）。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
+- **当前功能**：C++ core（标准规则、normal/easy/hard 生成权重、固定种子 Game、undo）+ TDL2048+ 4x6patt 2-ply 标准 AI 适配（core 校验合法步、映射测试、100 局冒烟）；有手工 `ai2048_tdl_weight_smoke.exe`；无正式 CLI/UI/Android/hell。hell `Game::New` 当前显式拒绝，M5 接入。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
 
 ## 3. Technology Stack（已批准，S1-R）
 
@@ -51,10 +51,10 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 - `docs/`：研究/规范/计划/后续需求架构测试等；已有：本计划、[TECH_RESEARCH.md](docs/TECH_RESEARCH.md)、[CODING_STANDARDS.md](docs/CODING_STANDARDS.md)、[ADR-001](docs/ADR/ADR-001-technology-stack.md)。
 - `src/core/`（已有）：4×4 规则、16×uint8 指数棋盘、PRNG、计分/终局、SpawnPolicy、Game/undo；不依赖 AI/UI/网络/线程。
-- `src/ai/`（计划）：AI 适配器/搜索；只依赖 core 公开接口；不另写第二套规则。
+- `src/ai/`（已有）：`MoveAdvisor`、TDL2048+ 桥接/适配（2-ply 已实测）；只依赖 core 公开接口；不另写第二套规则。
 - `src/bench/`、`src/cli/`（计划）：固定种子跑批、统计、计时、报告。
 - `tests/`（计划）：GTest 单测、慢速参考对拍、固定种子回归。
-- `third_party/`（计划）：隔离的第三方上游源码/许可/清单；不按第一方风格改写。
+- `third_party/tdl2048/`（已有）：锁定 MIT 上游源码/许可；不按第一方风格改写；GTest 只在构建 `_deps` 中。
 - `web/`、`android/`（计划）：升级后的网页 UI 与 Android 工程。
 - `benchmarks/`、`scripts/`、`docs/ADR/`（计划/已有）：种子集、门禁脚本、后续 ADR。
 - **禁止写入**：旧仓库 `E:\DeepSeekProjects\AI-2048` 整棵树；任何未批准的 GPL/无许可证源码进入正式 `src/`；把缓存/权重/大表提交进 Git。
@@ -80,7 +80,10 @@ Static analysis:  & 'D:\Codex Tools\LLVM\bin\clang-tidy.exe' -p build\windows-re
 Run:              (尚无可玩 CLI/UI；当前只有 ai2048_kit_tests.exe、ai2048_core_tests.exe 测试程序)
 Package/deliver:  (S6 定)
 基准：            (S4 再定精确命令；未运行不得写成通过)
+TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w' 2 20
 ```
+
+> 权重冒烟不在 CTest（805MB 权重只在缓存，不进仓库）；KIT 只负责编译/静态检查它。2-ply 冒烟实测日志：`evidence\tdl-smoke-2p-100games.log`；`tdl-smoke-4p-5games.log` 是被终止的 4-ply 性能探针，不是可用成绩。
 
 > KIT 说明：clang-tidy 19.1.0 是 MSVC 构建；需 `--extra-arg-before=--driver-mode=g++ --extra-arg-before=--target=x86_64-w64-mingw32` 才能解析 MinGW GCC 13.1.0 的 compile_commands。GTest v1.17.0 由 CMake FetchContent 从官方 tag 下载并校验 SHA256 `40d4ec942217dcc84a9ebe2a68584ada7d4a33a8ee958755763278ea1c5e18ff`。负例文件在 `tests/kit/negative/`，不得加入正常构建；门禁自测必须保持“它们全部被拒绝”。
 
@@ -123,6 +126,7 @@ Package/deliver:  (S6 定)
 
 - 项目计划：[docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)（Approved，v0.3.0）
 - 详细实施长计划：[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)（S4 Active）
+- 第三方/权重清单：[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)（S4 Active）
 - 技术研究：[docs/TECH_RESEARCH.md](docs/TECH_RESEARCH.md)（Approved）
 - 编码规范：[docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)（Approved）
 - ADR-001 技术栈：[docs/ADR/ADR-001-technology-stack.md](docs/ADR/ADR-001-technology-stack.md)（Approved）

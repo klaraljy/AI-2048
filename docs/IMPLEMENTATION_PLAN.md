@@ -29,10 +29,10 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、CTest 1/1、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **25/25**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m1b.log` / `kit-check-m2.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1 Core 已完成**：`src/core` 的 board/rng/rules/ruleset/spawn_policy/game + 25 个 CTest；下一步 M2 TDL2048 适配 |
-| 外部缓存 | `_tmp/.../research/`：候选源码/官方文档；`_tmp/.../downloads/`：GTest v1.17.0；`_tmp/.../backups/`：文档快照 |
+| 产品代码 | **M1 Core 已完成**；**M2 TDL2048 适配已落盘并完成 100 局 2-ply 固定种子实测**；仍缺第一方基线配对；下一步 M3 bench CLI |
+| 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
 
@@ -83,6 +83,8 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
    - 统一生成调用顺序（例如先抽数值再抽位置）并写测试，避免不同版本/端分叉。
 
 ### M2 TDL2048+ 标准主线
+
+**进度（2026-12-26）**：固定 commit `a99f620…` 源码已原样放入 `third_party/tdl2048/`；权重从官方 HF 模型卡镜像取得，大小 805,306,497 B、SHA256 `aa5f…` 与 HF LFS 元数据一致（详见 `docs/THIRD_PARTY.md`）。`src/ai/tdl2048_upstream_bridge.cpp`（独立 TU 包含上游、`main` 改名、编译隔离）→ `src/ai/tdl2048_advisor.{h,cpp}` 已接入 core；固定样例+40 步游戏映射验证通过；2-ply 标准规则固定种子实测：**20 局**（seeds 0..19）均分 439,460.8、中位 387,052、每步约 21.9µs；**100 局**（seeds 0..99）均分 **393,240.6**、中位 **385,492**、最大方块到 32768、每步约 41.8µs。原始日志 `evidence/tdl-smoke-2p-20games.log`、`tdl-smoke-2p-100games.log`。**4-ply ×5 局试跑超过 10 分钟未完成（已终止，不作成绩）；当前批量默认先用 2-ply。** AC-003 最低门槛的 ≥100 局 >100k 已达，但仍缺“相对新核心第一方基线配对显著”证据；100 局均分还未到 400k SHOULD，不能报 AC-003 完成。
 
 1. 将官方 `moporgic/TDL2048` 固定 commit `a99f620…` 的源码放入 `third_party/tdl2048/`（保留 README/LICENSE.md/模型卡链接）；在 `THIRD_PARTY.md`（S4 建）记录 URL、commit、MIT、修改、SHA256。
 2. 下载 `4x6patt.w`（官方 `moporgic.info`/HuggingFace MIT；~164.8MB 压缩）；放缓存/经批准位置，不默认入 Git；记录压缩/解压 SHA256。只有哈希/许可核对通过才加载。
@@ -191,7 +193,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [x] **M1a**：写 `src/core/board.h`、`rng.h`、`rules.h/.cpp` + 慢速参考 + 65536 行/随机差分测试（2026-12-26，KIT 全绿）
 - [x] **M1b**：`spawn_policy` + `game`（初始两格/移动/生成/undo）+ 固定种子测试（2026-12-26，25 CTest 全过）
 - [x] M1 完整 gate + 本地提交（2026-12-26）
-- [ ] M2 TDL2048 适配（先 10–30 局小批量测速）
+- [ ] M2 TDL2048 适配：已落盘 + 20 局 2-ply 冒烟过；待 100 局/基线配对与 4-ply 性能 A/B
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
 - [ ] M4 easy/hard H2 + PolicyExpectimax
 - [ ] M5 hell 生成 + minimax AI

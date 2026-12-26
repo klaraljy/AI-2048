@@ -1,0 +1,30 @@
+#ifndef AI2048_AI_TDL2048_BRIDGE_H_
+#define AI2048_AI_TDL2048_BRIDGE_H_
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "core/board.h"
+
+namespace ai2048::ai::tdl_bridge {
+
+// Loads the upstream 4x6patt weight file and builds the matching feature tables.
+// TDL2048+ keeps its network in process-global state, so this is deliberately a singleton.
+[[nodiscard]] bool LoadWeights(const std::string& path, std::string* error);
+[[nodiscard]] bool IsLoaded() noexcept;
+
+// exponents are core board exponents (row-major, 1 = tile 2, 2 = tile 4, ...).
+// Returns the upstream opcode: 0=up, 1=right, 2=down, 3=left; nullopt for no legal move/error.
+// depth_ply is the TDL search depth (1 means its one-step evaluation; use 2 or 4 for search).
+[[nodiscard]] std::optional<int> PickMove(const core::Board& exponents, int depth_ply,
+                                          std::string* error);
+
+// Applies an upstream opcode (0=up, 1=right, 2=down, 3=left) to a core board and converts the
+// result back. Used by tests to verify the core<->upstream direction/board mapping.
+[[nodiscard]] std::optional<core::Board> ApplyUpstreamOpcode(const core::Board& exponents,
+                                                             int opcode, std::string* error);
+
+}  // namespace ai2048::ai::tdl_bridge
+
+#endif  // AI2048_AI_TDL2048_BRIDGE_H_

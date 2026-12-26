@@ -94,7 +94,11 @@ try {
   $tidyPreset = if ($Config -eq 'both') { 'windows-release' } else { $Config }
   $compileDbDir = Join-Path $root (Join-Path 'build' $tidyPreset)
   Write-Host "=== KIT gate: clang-tidy ($tidyPreset compile_commands) ==="
-  foreach ($file in $sources | Where-Object { $_.Extension -eq '.cpp' }) {
+  # The upstream monolith is included by this bridge and built with -w; don't run our tidy
+  # checks over third-party code. The bridge's small first-party wrapper is format-checked.
+  foreach ($file in $sources | Where-Object {
+      $_.Extension -eq '.cpp' -and $_.Name -ne 'tdl2048_upstream_bridge.cpp'
+    }) {
     $relative = [System.IO.Path]::GetRelativePath($root, $file.FullName)
     $tidyConfig = if ($relative.StartsWith('tests\')) { 'tests\.clang-tidy' } else { '.clang-tidy' }
     # clang-tidy 19.1.0 is MSVC-built and needs to parse the MinGW GCC compile DB.

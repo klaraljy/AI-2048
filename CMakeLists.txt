@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(CTest)
+find_package(Threads REQUIRED)
 
 add_library(ai2048_compile_options INTERFACE)
 target_compile_options(
@@ -33,6 +34,20 @@ add_library(
 )
 target_include_directories(ai2048_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_core PUBLIC ai2048_compile_options)
+
+add_library(ai2048_tdl2048_bridge STATIC src/ai/tdl2048_upstream_bridge.cpp)
+target_include_directories(ai2048_tdl2048_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ai2048_tdl2048_bridge PRIVATE Threads::Threads)
+target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
+# Upstream is research code (MIT, vendored unmodified); do not force our first-party flags on it.
+target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
+
+add_library(ai2048_ai STATIC src/ai/tdl2048_advisor.cpp)
+target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(
+  ai2048_ai
+  PUBLIC ai2048_core ai2048_tdl2048_bridge ai2048_compile_options
+)
 
 if(BUILD_TESTING)
   include(FetchContent)
@@ -62,6 +77,13 @@ if(BUILD_TESTING)
   target_link_libraries(
     ai2048_core_tests
     PRIVATE ai2048_core GTest::gtest_main ai2048_compile_options
+  )
+  # Manual weight-dependent smoke/benchmark tool: not registered in CTest because the 805 MB
+  # weights live outside the repo. Run after passing the weight path explicitly.
+  add_executable(ai2048_tdl_weight_smoke tests/ai/tdl2048_weight_smoke.cpp)
+  target_link_libraries(
+    ai2048_tdl_weight_smoke
+    PRIVATE ai2048_ai ai2048_core ai2048_compile_options
   )
 
   include(GoogleTest)
