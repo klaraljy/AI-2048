@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "ai/baseline_advisor.h"
+#include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
 #include "bench/benchmark.h"
 #include "bench/platform.h"
@@ -39,6 +40,7 @@ namespace core = ai2048::core;
 namespace {
 
 constexpr int kDefaultDepthPly = 2;
+constexpr int kDefaultPolicyDepthPly = 1;
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
 constexpr std::size_t kDefaultThreads = 1;
@@ -56,20 +58,23 @@ struct BenchCliOptions {
   std::filesystem::path seeds_path;
   std::filesystem::path out_path;
   bool paired_baseline = false;
+  bool depth_specified = false;
+  core::RulesetId ruleset_id = core::RulesetId::kStdV1;
 };
 
 void PrintUsage(std::ostream& out) {
   out << "ai2048-cli " << AI2048_APP_VERSION << " (commit " << AI2048_GIT_COMMIT << ")\n";
   out << "Usage:\n";
   out << "  ai2048-cli version\n";
-  out << "  ai2048-cli bench --ai tdl|baseline --seeds <seed-file> --out <report.json>\n";
-  out << "      [--ruleset std-v1] [--depth 2] [--threads 1] [--limit N]\n";
+  out << "  ai2048-cli bench --ai tdl|baseline|policy --seeds <seed-file> --out <report.json>\n";
+  out << "      [--ruleset std-v1|easy-v1|hard-mix-v1] [--depth N] [--threads 1] [--limit N]\n";
   out << "      [--weights <4x6patt.w>] [--paired-baseline]\n";
   out << "\n";
-  out << "Note: bench currently supports ruleset std-v1 only; easy/hard/hell are added in later "
-         "M4/M5 slices.\n";
-  out << "      --paired-baseline runs the first-party one-ply baseline on the same seeds and adds "
-         "a 95% CI.\n";
+  out << "AI/ruleset: tdl & baseline -> std-v1 only; policy -> std-v1/easy-v1/hard-mix-v1\n";
+  out << "            policy --depth is 1 or 2 player moves (default 1); tdl default 2-ply.\n";
+  out << "            hell-v1 is added in M5. --paired-baseline requires --ai tdl --ruleset "
+         "std-v1\n";
+  out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
 }
 
 [[nodiscard]] std::string NextValue(const std::span<char*>& args, std::size_t* index,
@@ -105,6 +110,7 @@ void PrintUsage(std::ostream& out) {
       options.ruleset = NextValue(args, &index, flag);
     } else if (flag == "--depth") {
       options.depth_ply = static_cast<int>(ParseSize(NextValue(args, &index, flag), "depth"));
+      options.depth_specified = true;
     } else if (flag == "--threads") {
       options.threads = ParseSize(NextValue(args, &index, flag), "threads");
     } else if (flag == "--limit") {
@@ -124,11 +130,23 @@ void PrintUsage(std::ostream& out) {
       throw std::runtime_error("unknown option: " + flag);
     }
   }
-  if (options.ai != "tdl" && options.ai != "baseline") {
-    throw std::runtime_error("--ai must be tdl or baseline");
+  if (options.ai != "tdl" && options.ai != "baseline" && options.ai != "policy") {
+    throw std::runtime_error("--ai must be tdl, baseline, or policy");
   }
-  if (options.ruleset != "std-v1") {
-    throw std::runtime_error("bench currently supports only --ruleset std-v1");
+  const auto parsed_ruleset = core::ParseRuleset(options.ruleset);
+  if (!parsed_ruleset.has_value()) {
+    throw std::runtime_error("unknown ruleset: " + options.ruleset);
+  }
+  options.ruleset_id = *parsed_ruleset;
+  if (options.ai == "policy" && !options.depth_specified) {
+    options.depth_ply = kDefaultPolicyDepthPly;
+  }
+  if (options.ai == "tdl" || options.ai == "baseline" || options.paired_baseline) {
+    if (options.ruleset_id != core::RulesetId::kStdV1) {
+      throw std::runtime_error("tdl/baseline/--paired-baseline require --ruleset std-v1");
+    }
+  } else if (options.ruleset_id == core::RulesetId::kHellV1) {
+    throw std::runtime_error("hell-v1 is not supported by the bench CLI until M5");
   }
   if (options.depth_ply < kMinDepthPly || options.depth_ply > kMaxDepthPly) {
     throw std::runtime_error("depth must be in [1, 12]");
@@ -142,7 +160,7 @@ void PrintUsage(std::ostream& out) {
   if ((options.ai == "tdl" || options.paired_baseline) && options.weights_path.empty()) {
     throw std::runtime_error("--weights is required for tdl or --paired-baseline");
   }
-  if (options.ai == "baseline" && options.paired_baseline) {
+  if (options.ai != "tdl" && options.paired_baseline) {
     throw std::runtime_error("--paired-baseline requires --ai tdl");
   }
   return options;
@@ -176,12 +194,21 @@ int RunBench(const std::span<char*>& args) {
   }
 
   std::optional<ai::Tdl2048Advisor> tdl_advisor;
+  std::optional<ai::PolicyExpectimaxAdvisor> policy_advisor;
   ai::BaselineAdvisor baseline_advisor;
   if (options.ai == "tdl" || options.paired_baseline) {
     tdl_advisor =
         ai::Tdl2048Advisor::Create(options.weights_path.string(), options.depth_ply, &error);
     if (!tdl_advisor.has_value()) {
       std::cerr << "TDL advisor error: " << error << "\n";
+      return 1;
+    }
+  }
+  if (options.ai == "policy") {
+    policy_advisor =
+        ai::PolicyExpectimaxAdvisor::Create(options.ruleset_id, options.depth_ply, &error);
+    if (!policy_advisor.has_value()) {
+      std::cerr << "policy advisor error: " << error << "\n";
       return 1;
     }
   }
@@ -199,16 +226,26 @@ int RunBench(const std::span<char*>& args) {
         {"tdl2048-4x6patt-expectimax",
          "TDL2048+ commit a99f620 4x6patt expectimax; depth=" + std::to_string(options.depth_ply) +
              "p; per-query cache refresh; high tiles rank-downgraded",
-         &*tdl_advisor, core::RulesetId::kStdV1});
+         &*tdl_advisor, options.ruleset_id});
+  } else if (options.ai == "policy") {
+    if (!policy_advisor.has_value()) {
+      std::cerr << "policy advisor is not available\n";
+      return 1;
+    }
+    specs.push_back({"policy-expectimax-" + options.ruleset,
+                     "first-party PolicyExpectimaxAdvisor; ruleset=" + options.ruleset +
+                         "; player plies=" + std::to_string(options.depth_ply) +
+                         "; chance enumerates core ComputeSpawnWeights",
+                     &*policy_advisor, options.ruleset_id});
   } else {
     specs.push_back({"first-party-one-ply-baseline",
                      "first-party one-ply expectimax with std-v1 spawn weights and board heuristic",
-                     &baseline_advisor, core::RulesetId::kStdV1});
+                     &baseline_advisor, options.ruleset_id});
   }
   if (options.paired_baseline) {
     specs.push_back({"first-party-one-ply-baseline",
                      "first-party one-ply expectimax with std-v1 spawn weights and board heuristic",
-                     &baseline_advisor, core::RulesetId::kStdV1});
+                     &baseline_advisor, options.ruleset_id});
   }
 
   std::vector<bench::ArmRun> arms;

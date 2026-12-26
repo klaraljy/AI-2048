@@ -42,7 +42,14 @@ target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
 # Upstream is research code (MIT, vendored unmodified); do not force our first-party flags on it.
 target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
 
-add_library(ai2048_ai STATIC src/ai/baseline_advisor.cpp src/ai/tdl2048_advisor.cpp)
+add_library(
+  ai2048_ai
+  STATIC
+    src/ai/baseline_advisor.cpp
+    src/ai/board_evaluation.cpp
+    src/ai/policy_expectimax_advisor.cpp
+    src/ai/tdl2048_advisor.cpp
+)
 target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(
   ai2048_ai
@@ -132,6 +139,7 @@ if(BUILD_TESTING)
   add_executable(
     ai2048_bench_tests
     tests/ai/baseline_advisor_test.cpp
+    tests/ai/policy_expectimax_advisor_test.cpp
     tests/bench/bench_test.cpp
   )
   target_link_libraries(
