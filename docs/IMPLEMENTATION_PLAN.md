@@ -31,7 +31,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
 | KIT | **完成**：Debug+Release 构建、CTest 1/1、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1a 已完成**：`src/core/board`、`rng`、`rules` + 参考对拍测试；下一步 M1b spawn/Game |
+| 产品代码 | **M1 Core 已完成**：`src/core` 的 board/rng/rules/ruleset/spawn_policy/game + 25 个 CTest；下一步 M2 TDL2048 适配 |
 | 外部缓存 | `_tmp/.../research/`：候选源码/官方文档；`_tmp/.../downloads/`：GTest v1.17.0；`_tmp/.../backups/`：文档快照 |
 
 ## 2. 里程碑总览
@@ -57,7 +57,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 **目标**：建立全部上层唯一依赖的规则核心，先把「标准 2048 + 确定性 + 边界」钉死。
 
-**进度（2026-12-26）**：M1a 已落盘并通过 KIT（Debug+Release）与 8 个 CTest（含 65536 行左移对拍、1000 随机板×4 方向参考差分、溢出显式、已知合并例）；M1b（SpawnPolicy/Game/undo/固定种子）待做。
+**进度（2026-12-26）**：M1a + M1b 已落盘并通过 KIT（Debug+Release）与 **25 个 CTest**：65536 行左移对拍、1000 随机板×4 方向参考差分、溢出显式、PRNG 黄金向量、H2 整数权重手算/落格语义、normal/easy/hard 固定种子 Game 与 undo 重放。下一步 M2。
 
 1. **文件规划**
    - `src/core/board.h/.cpp`：Board（16×uint8 指数，至少支持到 131072，显式上限错误）、方向、计数、比较/序列化辅助。
@@ -189,8 +189,8 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 - [x] M0 KIT 落地并门禁通过（`7981f26`）
 - [x] **M1a**：写 `src/core/board.h`、`rng.h`、`rules.h/.cpp` + 慢速参考 + 65536 行/随机差分测试（2026-12-26，KIT 全绿）
-- [ ] **M1b**：`spawn_policy` + `game`（初始两格/移动/生成/undo）+ 固定种子测试
-- [ ] M1 完整 gate + 本地提交
+- [x] **M1b**：`spawn_policy` + `game`（初始两格/移动/生成/undo）+ 固定种子测试（2026-12-26，25 CTest 全过）
+- [x] M1 完整 gate + 本地提交（2026-12-26）
 - [ ] M2 TDL2048 适配（先 10–30 局小批量测速）
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
 - [ ] M4 easy/hard H2 + PolicyExpectimax

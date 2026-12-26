@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.6.0
+version: 0.7.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,15 +21,15 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已于 2026-12-26 获批；**S4 进行中**。KIT 已完成；**M1a Core 规则基础已完成**（board/rng/rules + 65536 行差分/随机板参考/边界/PRNG 共 11 个 CTest 全过，KIT 全绿）；下一步 **M1b**（SpawnPolicy/Game/undo/固定种子）。
+- **阶段**：S2、S3 已于 2026-12-26 获批；**S4 进行中**。KIT + **M1 Core 已完成**（board/rng/rules/ruleset/spawn_policy/game；H2 整数权重、normal/easy/hard 固定种子、undo；**25 个 CTest 全过**，KIT 全绿）；下一步 **M2 TDL2048 标准主线适配**。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.6.0（S3 Approved + KIT + M1a core rules，2026-12-26）。
+- **Version**：0.7.0（S3 Approved + KIT + M1 core，2026-12-26）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含详细实施计划）、根 `AGENTS.md`、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/{board,rng,rules}`、`tests/core/` 与 `build/`（已忽略）。**尚无 SpawnPolicy/Game/UI/AI 产品代码**。KIT 日志：`evidence\kit-check-m1a.log`。
+- **当前已存在内容**：`docs/`（含详细实施计划）、根 `AGENTS.md`、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/{board,rng,rules,ruleset,spawn_policy,game}`、`tests/core/` 与 `build/`（已忽略）。**尚无 AI/CLI/UI/Android/hell 对抗实现**。KIT 日志：`evidence\kit-check-m1b.log`。
 - **当前 baseline 事实**：旧 AI 文档约 7 万分（3 局小样本，未复验）**只作历史、不记录为新基线**；旧 normal 实际为 15% 生成 4（见下），**不是标准规则**；TDL2048+ 尚未在本机构建/运行；旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
-- **当前功能**：未实现。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
+- **当前功能**：只有 C++ core 静态库与测试（标准 4×4 规则、normal/easy/hard 随机生成权重、固定种子 Game、undo）。无 CLI/UI/AI/Android；hell 的 Game 初始化在 M5 才接入（当前显式拒绝）。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
 
 ## 3. Technology Stack（已批准，S1-R）
 
@@ -50,7 +50,7 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 现在已有 `docs/`、根 `AGENTS.md`、KIT 配置/脚本、`src/kit/`、`tests/kit/` 与 `build/`（已忽略）；以下带「计划」的是产品模块目录，尚未创建：
 
 - `docs/`：研究/规范/计划/后续需求架构测试等；已有：本计划、[TECH_RESEARCH.md](docs/TECH_RESEARCH.md)、[CODING_STANDARDS.md](docs/CODING_STANDARDS.md)、[ADR-001](docs/ADR/ADR-001-technology-stack.md)。
-- `src/core/`（计划）：4×4 规则、位棋盘、PRNG、计分/终局；不依赖 AI/UI/网络/线程。
+- `src/core/`（已有）：4×4 规则、16×uint8 指数棋盘、PRNG、计分/终局、SpawnPolicy、Game/undo；不依赖 AI/UI/网络/线程。
 - `src/ai/`（计划）：AI 适配器/搜索；只依赖 core 公开接口；不另写第二套规则。
 - `src/bench/`、`src/cli/`（计划）：固定种子跑批、统计、计时、报告。
 - `tests/`（计划）：GTest 单测、慢速参考对拍、固定种子回归。
@@ -67,7 +67,7 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 5. Commands
 
-**KIT 已真实落盘并在 2026-12-26 通过**（Debug+Release 构建、`ctest` 1/1、clang-tidy 两个首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
+**KIT 已真实落盘并在 2026-12-26 通过**（Debug+Release 构建、当前 `ctest` **25/25**、clang-tidy 全部首方源文件、4 个负例自测全 PASS；退出码 0）。以下为已验证命令（在项目根执行）：
 
 ```text
 Full KIT gate:    & '.\scripts\kit-check.ps1' -Config both
@@ -77,7 +77,7 @@ Full test:        & 'D:\Codex Tools\CMake\cmake-3.31.6-windows-x86_64\bin\ctest.
 Targeted test:    & 'D:\Codex Tools\CMake\cmake-3.31.6-windows-x86_64\bin\ctest.exe' --preset windows-release -R <regex> --no-tests=error
 Format/check:     & 'D:\Codex Tools\LLVM\bin\clang-format.exe' --dry-run --Werror --style=file <first-party file>
 Static analysis:  & 'D:\Codex Tools\LLVM\bin\clang-tidy.exe' -p build\windows-release --quiet --extra-arg-before=--driver-mode=g++ --extra-arg-before=--target=x86_64-w64-mingw32 <file>
-Run:              (S4 core CLI/UI 未创建；当前只有 KIT 冒烟测试 ai2048_kit_tests.exe)
+Run:              (尚无可玩 CLI/UI；当前只有 ai2048_kit_tests.exe、ai2048_core_tests.exe 测试程序)
 Package/deliver:  (S6 定)
 基准：            (S4 再定精确命令；未运行不得写成通过)
 ```

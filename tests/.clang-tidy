@@ -1,5 +1,6 @@
 InheritParentConfig: true
 
 # Test fixtures are allowed literal board states, seeds and iteration counts.
-# Production code (src/) keeps the magic-number and swappable-parameter checks.
-Checks: '-cppcoreguidelines-avoid-magic-numbers,-bugprone-easily-swappable-parameters'
+# ASSERT_TRUE/EXPECT_TRUE abort a test on failure, which clang-tidy 19's optional checker
+# does not model; production code (src/) keeps these checks.
+Checks: '-cppcoreguidelines-avoid-magic-numbers,-bugprone-easily-swappable-parameters,-bugprone-unchecked-optional-access'

@@ -22,7 +22,15 @@ add_library(ai2048_kit_probe STATIC src/kit/kit_probe.cpp)
 target_include_directories(ai2048_kit_probe PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_kit_probe PRIVATE ai2048_compile_options)
 
-add_library(ai2048_core STATIC src/core/board.cpp src/core/rules.cpp)
+add_library(
+  ai2048_core
+  STATIC
+    src/core/board.cpp
+    src/core/game.cpp
+    src/core/rules.cpp
+    src/core/ruleset.cpp
+    src/core/spawn_policy.cpp
+)
 target_include_directories(ai2048_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_core PUBLIC ai2048_compile_options)
 
@@ -44,7 +52,13 @@ if(BUILD_TESTING)
     ai2048_kit_tests
     PRIVATE ai2048_kit_probe GTest::gtest_main ai2048_compile_options
   )
-  add_executable(ai2048_core_tests tests/core/rules_test.cpp tests/core/rng_test.cpp)
+  add_executable(
+    ai2048_core_tests
+    tests/core/game_test.cpp
+    tests/core/rng_test.cpp
+    tests/core/rules_test.cpp
+    tests/core/spawn_policy_test.cpp
+  )
   target_link_libraries(
     ai2048_core_tests
     PRIVATE ai2048_core GTest::gtest_main ai2048_compile_options
