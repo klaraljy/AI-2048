@@ -1,0 +1,10 @@
+# AI-2048-2 static-analysis baseline (docs/CODING_STANDARDS.md §3.2).
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  cppcoreguidelines-*,
+  performance-*,
+  portability-*
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*[\\/](src|tests)[\\/].*'
+FormatStyle: file
