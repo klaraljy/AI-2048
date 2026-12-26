@@ -96,8 +96,10 @@ try {
   Write-Host "=== KIT gate: clang-tidy ($tidyPreset compile_commands) ==="
   foreach ($file in $sources | Where-Object { $_.Extension -eq '.cpp' }) {
     $relative = [System.IO.Path]::GetRelativePath($root, $file.FullName)
+    $tidyConfig = if ($relative.StartsWith('tests\')) { 'tests\.clang-tidy' } else { '.clang-tidy' }
     # clang-tidy 19.1.0 is MSVC-built and needs to parse the MinGW GCC compile DB.
     Invoke-Checked $tools.clangTidy @(
+      '--config-file', $tidyConfig,
       '-p', $compileDbDir,
       '--quiet',
       '--extra-arg-before=--driver-mode=g++',

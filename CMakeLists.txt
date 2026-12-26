@@ -22,6 +22,10 @@ add_library(ai2048_kit_probe STATIC src/kit/kit_probe.cpp)
 target_include_directories(ai2048_kit_probe PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_kit_probe PRIVATE ai2048_compile_options)
 
+add_library(ai2048_core STATIC src/core/board.cpp src/core/rules.cpp)
+target_include_directories(ai2048_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ai2048_core PUBLIC ai2048_compile_options)
+
 if(BUILD_TESTING)
   include(FetchContent)
 
@@ -36,8 +40,17 @@ if(BUILD_TESTING)
   FetchContent_MakeAvailable(googletest)
 
   add_executable(ai2048_kit_tests tests/kit/smoke_test.cpp)
-  target_link_libraries(ai2048_kit_tests PRIVATE ai2048_kit_probe GTest::gtest_main)
+  target_link_libraries(
+    ai2048_kit_tests
+    PRIVATE ai2048_kit_probe GTest::gtest_main ai2048_compile_options
+  )
+  add_executable(ai2048_core_tests tests/core/rules_test.cpp tests/core/rng_test.cpp)
+  target_link_libraries(
+    ai2048_core_tests
+    PRIVATE ai2048_core GTest::gtest_main ai2048_compile_options
+  )
 
   include(GoogleTest)
   gtest_discover_tests(ai2048_kit_tests)
+  gtest_discover_tests(ai2048_core_tests)
 endif()

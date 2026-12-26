@@ -1,0 +1,199 @@
+---
+id: AI2048-2-IMPLEMENTATION-PLAN
+version: 0.1.0
+status: Active
+owner: klaraljy
+stage: S4
+last_verified: 2026-12-26
+related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md, ADR/ADR-002-architecture.md
+---
+
+# AI-2048-2 详细实施计划（S4 长计划）
+
+> 用户 2026-12-26：「开始吧，写个详细一点的，做一个长一点的计划。可能要写很久哦，不要紧。」
+> 本文件是 S4 的工作路线图（Active），不是新的需求/审批门。需求与验收以已批准的 [REQUIREMENTS.md](REQUIREMENTS.md) 为准；任何范围变化先更新计划并让用户确认。
+
+## 0. 执行原则（每个切片都适用）
+
+1. **KIT 门禁先行且持续生效**：每加一份第一方代码，`scripts/kit-check.ps1 -Config both` 必须保持全绿（含 4 个负例自测）；任何降门槛都要用户批准并记录。
+2. **单一规则核心**：规则/生成/计分/PRNG 只在 `src/core`；AI、bench、网页、Android 只调用它。
+3. **先慢速参考 → 再第一方实现**：规则类代码先写独立的缓慢参考实现，再做差分/固定种子测试；不靠手算猜。
+4. **第三方只做隔离与适配**：TDL2048+ (MIT) 单独放 `third_party/tdl2048`（留 LICENSE/commit）；不修改旧仓库、不复制 GPL/无许可证代码、不把旧实验代码当模板。
+5. **先测量再优化**：任何搜索深度、线程、SIMD/位棋盘优化必须有固定种子 A/B；不得只凭公开分数或单局高分。
+6. **可追溯提交**：每个切片意味着本地 `git` 提交（无 remote、不 push）；每份成绩/测试写证据日志到 `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\`（不入库）。
+7. **用户可随时叫停**；AI 不得自行改已批准范围/状态。
+8. **实现来源按用户 2026-12-26 澄清**：核心规则/生成自己按规范写，但可参考公开 Evil 2048 思路；AI 代码必须以 TDL2048+ 等现有成熟算法/权重为基础做适配和微调，不能重写成另一个实验室玩具。
+
+## 1. 目前基线（2026-12-26）
+
+| 项 | 状态 |
+|---|---|
+| S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
+| KIT | **完成**：Debug+Release 构建、CTest 1/1、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check.log` |
+| 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
+| 产品代码 | **M1a 已完成**：`src/core/board`、`rng`、`rules` + 参考对拍测试；下一步 M1b spawn/Game |
+| 外部缓存 | `_tmp/.../research/`：候选源码/官方文档；`_tmp/.../downloads/`：GTest v1.17.0；`_tmp/.../backups/`：文档快照 |
+
+## 2. 里程碑总览
+
+| 里程碑 | 对应 REQ/TASK | 主要产物 | 退出条件（必须实测） | 依赖 |
+|---|---|---|---|---|
+| **M0 KIT** ✅ | REQ-001 / TASK-001 | CMake presets、clang 配置、GTest 冒烟、负例门禁 | 完整 KIT gate 退出 0 | — |
+| **M1 Core 基础** | REQ-002 / TASK-002/003 | `src/core` 规则、PRNG、SpawnPolicy、GameState/undo、tests | 65536 行差分 + 随机棋盘差分 + 固定种子；KIT 全绿 | M0 |
+| **M2 TDL2048 标准主线** | REQ-003 / TASK-004 | `third_party/tdl2048` 隔离、适配层、权重校验、标准基准初测 | 权重/许可/hash 记录；合法步；标准固定种子 >100k（最低）与基线对照 | M1 |
+| **M3 Benchmark CLI** | REQ-004 / TASK-005 | `src/bench`、`src/cli`、种子集、统计/延迟/RSS 报告 | 复跑同结果、报告元数据齐、目标机 100/1000 局 | M1/M2 |
+| **M4 H2 / easy 生成与 AI** | REQ-005 / TASK-006 | normal/easy/hard SpawnPolicy、PolicyExpectimax、分布测试 | §3.1 公式逐项、整格概率、A 邻格语义、chance 一致 | M1 |
+| **M5 Hell 生成 + 对抗 AI** | REQ-010/011 / TASK-011/012 | `AdversarialSpawner`、`AdversarialAdvisor`、评估、独立记录 | 暴力枚举一致、标准随机开局、无额外 RNG、人类撤销可用、AI 不撤销、固定种子对局 | M1/M4 |
+| **M6 Windows 网页升级** | REQ-006 / TASK-007 | `src/host`、`src/protocol`、`web/` 升级、http/ws | 离线 E2E、旧功能清单、AI 不阻塞、撤销始终可用 | M1~M5 |
+| **M7 Android 升级** | REQ-007 / TASK-008 | `android/` WebView+JNI、资源同步、APK | 构建/安装/离线、跨端同种子一致、真机/模拟器记录 | M6 |
+| **M8 S5 全量验证** | REQ-009 / TASK-010 | TEST_PLAN、证据账本、红检、全量门禁 | 所有 MUST AC 有证据或批准例外 | M1~M7 |
+| **M9 S6 交付** | REQ-009 / TASK-010 | HANDOFF、交付包、许可证/哈希清单 | 用户接受交付 | M8 |
+
+> 顺序硬约束：M1 先于 AI/前端；M2 可先于 M3 的完整版；M4/M5 不阻塞 TDL 标准主线，但仍是 MUST 验收（REQ-005/010/011）。Web 在 Android 之前。任何阶段不跳过 KIT 重跑。
+
+## 3. 详细工作包
+
+### M1 Core 基础（当前切片）
+
+**目标**：建立全部上层唯一依赖的规则核心，先把「标准 2048 + 确定性 + 边界」钉死。
+
+**进度（2026-12-26）**：M1a 已落盘并通过 KIT（Debug+Release）与 8 个 CTest（含 65536 行左移对拍、1000 随机板×4 方向参考差分、溢出显式、已知合并例）；M1b（SpawnPolicy/Game/undo/固定种子）待做。
+
+1. **文件规划**
+   - `src/core/board.h/.cpp`：Board（16×uint8 指数，至少支持到 131072，显式上限错误）、方向、计数、比较/序列化辅助。
+   - `src/core/rng.h/.cpp`：显式可复现 PRNG（固定算法，不改 STL 实现）；`NextBounded` 无偏；状态可存/恢复。
+   - `src/core/rules.h/.cpp`：`MoveResult`（moved、board、score_gained、overflow 等）与四方向移动/合并；不生成、不改分数调用方职责。
+   - `src/core/ruleset.h/.cpp`：RulesetId（`std-v1`、`easy-v1`、`hard-mix-v1`、`hell-v1`）与规则名/版本。
+   - `src/core/spawn_policy.h/.cpp`：normal/easy/hard 的整数权重/概率接口；初始先实现 `std-v1`，M4 补 easy/hard；hell 用独立 `AdversarialSpawner`（M5）。
+   - `src/core/game.h/.cpp`：GameState（seed、Rng、board、score、step_count、game_over、ruleset）、初始两格、合法/无效移动、生成、undo 历史（有界）、snapshot/serialize。
+   - `src/core/reference/`（或 tests 中）：慢速以数值数组/向量实现的独立参考规则，仅测试用。
+2. **先写测试（红→绿）**
+   - 行状态枚举：全部 65536 种 4-bit 行状态，与慢速参考比较左/右移结果与得分。
+   - 随机棋盘差分：固定 PRNG 种子生成 2000+ 板 × 4 方向，逐格/分数/overflow 比较。
+   - 边界：`kMaxExponent` 合并时 `overflow=true` 且不静默截断；越界输入构造返回/拒绝规则写入文档与测试。
+   - 已知例：`[2,2,4,4]` 左移 → `[4,8,0,0]`，得分 12；`[2,2,2,2]` → `[4,4,0,0]` 得分 8（不二次合并）；无效移动不改 board/score/PRNG。
+   - 固定种子：同 seed/同规则逐字节一致；不同 seed 产生不同序列；PRNG 黄金向量（把当前实现输出写进测试，任何算法变更须显式升版本）。
+   - 初始两格/生成：normal 90/10、空格均匀；无效移动不消耗 RNG；合法移动只生成一次。
+3. **Done 定义（M1）**
+   - 上述测试全部通过；KIT 全绿（Debug+Release）；本切片提交本地 Git；`docs/TEST_PLAN.md` 可暂不建（S5），但测试结果/命令记录在 evidence 下。
+   - `AGENTS.md` 可执行命令/现状更新。
+4. **风险/注意**
+   - 用 `std::array<uint8_t,16>` 不是旧 4-bit 32768 位棋盘；如果后续优化成位棋盘，只能做等价优化并跑同一差分套件。
+   - 不要把「合法方向」与「实际棋盘变化」混：无效移动绝不消耗 RNG。
+   - 统一生成调用顺序（例如先抽数值再抽位置）并写测试，避免不同版本/端分叉。
+
+### M2 TDL2048+ 标准主线
+
+1. 将官方 `moporgic/TDL2048` 固定 commit `a99f620…` 的源码放入 `third_party/tdl2048/`（保留 README/LICENSE.md/模型卡链接）；在 `THIRD_PARTY.md`（S4 建）记录 URL、commit、MIT、修改、SHA256。
+2. 下载 `4x6patt.w`（官方 `moporgic.info`/HuggingFace MIT；~164.8MB 压缩）；放缓存/经批准位置，不默认入 Git；记录压缩/解压 SHA256。只有哈希/许可核对通过才加载。
+3. `src/ai/tdl` 写薄 adapter：core Board/GameState → TDL board，输出方向 → core Direction；做坐标/方向映射的固定样例（含旋转/镜像？至少上下左右映射）与所有合法步校验。**优先把 TDL 当外部 engine/适配器**，不把研究代码风格混进第一方。
+4. 先小批量（10–30 局/lower depth）实测吞吐/RSS；再 100 局决策、1000 局确认。记录 `p95`、均值、中位、分档到达率；TDL 的 0.9/0.1 概率只对应 `std-v1`。
+5. 若 Ryzen 5500U 上太慢：A/B `BMI2=no`/默认、2-ply→4-ply；不达标记录例外或回退基线；不要直接改用随机期望给 easy/hard。
+6. **Done**：REQ-003 的适配/合法步/许可/hash/固定种子标准基准初步证据（≥100 局 >100k + 相对新核心基线）；否则明确未达标、不夸张。
+
+### M3 Benchmark CLI 与种子/统计
+
+1. `src/bench`: 种子集加载/校验（版本+SHA256）；`GameRunner` 无 UI/无 undo/无提示；逐局统计（score、max tile、steps、到达率、延迟分位、峰值 RSS）；配对 A/B 与置信区间（可后置，但报告模型先定）。
+2. `src/cli`: `ai2048-cli bench|selfcheck|version` 参数；原子写报告到唯一 run 目录（JSON/CSV）；退出码非零 on failure。
+3. 版本化种子：`benchmarks/seeds-v1`（先小 100 局 + 1000 局集；新种子集不沿用旧 normal 15% 口径）。旧项目种子只可作格式参考/经检查后重建；不复制旧成绩。
+4. **Done**：同配置复跑逐局一致；100 局决策/1000 局确认实际跑通；报告元数据齐全（commit/ruleset/AI 配置/种子哈希/线程数/构建类型/机器）。
+
+### M4 easy/hard 生成与 PolicyExpectimax
+
+1. 按已批准 `REQUIREMENTS §3.1`：
+   - `normal/std-v1`: p4=10%，均匀；`easy-v1`: p4=5%，均匀。
+   - `hard-mix-v1`: p4=20%；每次位置先抽意图 45%/30%/25%：A=最高可贴方块的正交空邻格均匀（最大无空邻格则依次找次高；同值多块合并空邻格）、B=`f(c)=max(行占、列占)` 权重 [1,2,4,8]、C=全空格均匀。
+2. 整数/定点实现，不使用 `std::exp`；提供 `SpawnWeights/EnumerateOutcomes` 给 AI 与测试；验证概率和 1、空格 >0、A 语义、数值/位置独立、固定种子可复现。
+3. `src/ai/policy_expectimax`: 玩家 max、chance 枚举全部 `(cell,value,prob)`、深度 1/2 可选；只用于 `easy-v1`/`hard-mix-v1`；返回合法方向；与 TDL 隔离，不借用 0.9/0.1。
+4. 测试：H2 概率解析/采样大样本；A 在「最大被围→次大可贴」样本上正确；与 core 生成实路频率一致；AI 的 chance 分布=core 生成分布。
+5. **Done**：REQ-005/AC-005 证据；fixed seed benchmarks easy/hard 记录（不混标准）。
+
+### M5 hell-v1 + minimax 对抗 AI
+
+1. `AdversarialSpawner`（确定性）：初始两格标准随机 90/10、均匀、seed；之后每次枚举全部 `(空 c, v∈{2,4})`，以第一方 `Evaluate` 算 `M(c,v)=max(玩家合法一步) Evaluate(下一状态)`，选最小；平局固定（行优先、同格 2 先于 4）；初始后不耗 RNG。
+2. `Evaluate`（第一方、确定性）：先定义可解释的轻量 heuristic（empty/monotonicity/smoothness/corner/merge 等）；与 AI 共用；权重/S4 校准；禁止未声明状态。
+3. `AdversarialAdvisor`（minimax/alpha-beta 可选）：玩家 max、spawner min；先 1 步回应深度，测延迟/强度再调；返回合法步；**不调用 undo**；不借用 TDL/PolicyExpectimax 随机期望。
+4. 人类撤销：core 历史快照+RNG；UI 所有模式始终提供；AI/自动/benchmark 永不调用 undo。
+5. 测试：枚举器与暴力参考一致；固定 seed+走子重放；初始两格分布标准；值可 2 或 4；平局确定；AI 不撤销；hell 记录独立。
+6. **Done**：REQ-010/011 证据；固定种子 hell 对局可完成且相对 random/贪心基线有记录；性能可接受。
+
+### M6 Windows 网页 UI 升级
+
+1. `src/protocol`: 传输无关 DTO + JSON codec（new_game/move/undo/state/ai_move/cancel_ai/list_rulesets）；版本化。
+2. `src/host`: loopback HTTP 静态资源 + WebSocket；`GameSession` 单写者；AI 工作线程+state_seq 取消；错误映射；不暴露远程。
+3. `web/`: 只负责显示/输入/动画/音效/settings；保留旧功能（键盘/触屏/撤销动画/最高分/音效/三组选项/AI 提示/自动演示）；无规则回退、无 JS 权重表。
+4. 旧 UI 只读作对照；先整理功能对齐清单，再有 E2E（浏览器自动化/人工）；离线断网可玩；UI 不因 AI 卡住；人类撤销始终可用。
+5. **Done**：REQ-006/AC-006 证据；Windows E2E 通过。
+
+### M7 Android 升级
+
+1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
+2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
+3. **Done**：REQ-007/AC-007 证据。
+
+### M8 S5 全量验证
+
+- 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
+- 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。
+- 红检：每个 bug 修复有先失败后通过的证据；跨模块/公共契约/核心流程改动跑全量。
+- 用户确认 S5 后进 S6。
+
+### M9 S6 交付
+
+- 更新 `docs/HANDOFF.md`、许可证/第三方/权重哈希清单、版本/ruleset/种子说明、安装/启动/回滚说明、已知风险与未完成项；本地 Git 提交；不 push。
+- 用户接受交付即完成。未达到 400k 等目标要如实记录，不包装。
+
+## 4. 验收/测试映射（细节以 REQUIREMENTS 为准）
+
+| AC | 核心测试/证据 | 目标里程碑 |
+|---|---|---|
+| AC-001 | KIT 正例+负例命令/日志 | M0（已通过） |
+| AC-002 | 慢速参考对拍（65536 行 + 随机板 + 高位边界）、PRNG 固定种子、无效移动不耗 RNG | M1 |
+| AC-003 | TDL 适配/legal move/权重 hash；标准固定种子 ≥100 局 >100k 且优于新核心基线；SHOULD 1000 局 ≥400k | M2/M3 |
+| AC-004 | 复跑一致、元数据、分位/到达率/延迟/RSS | M1~M3 |
+| AC-005 | H2/easy 公式/分布/A 语义/chance 一致/试玩 | M4 |
+| AC-006 | 网页离线 E2E/旧功能清单/撤销始终可用 | M6 |
+| AC-007 | APK/JNI/跨端同种子/设备证据 | M7 |
+| AC-008 | 可选 EGTB 探针记录，不阻塞 | 可选（M5/M8 间限时） |
+| AC-009 | 追踪矩阵/TEST_PLAN/HANDOFF/本地提交 | M8/M9 |
+| AC-010 | hell 初始标准随机、最坏生成枚举一致、无额外 RNG、人类撤销/AI 不撤销、独立记录 | M5 |
+| AC-011 | hell minimax 合法步/确定性/固定种子对局/基线对照/延迟 | M5 |
+
+## 5. 小步迭代与提交节奏
+
+- 每个切片一条本地提交（`git add/commit`），提交前：KIT 全绿 + 相关测试全绿 + `git diff` 审查；绝不 push/不建 remote。
+- 切片建议顺序：M1a board/move/PRNG → M1b spawn/Game/undo → M2 TDL adapter → M3 bench CLI → M4 policy AI → M5 hell → M6 web → M7 android → M8/M9。
+- 每切片结束：在 evidence 目录记录命令/输出/commit；更新 `AGENTS.md` 中当前事实/命令（改动前备份）。
+- 大型实验/修改完成后按全局 AGENTS/项目计划保留本地提交；无 remote 只报告本地 commit。
+
+## 6. 资源/许可/研究清单
+
+- 已有研究缓存：`_tmp/AI-2048-2/research/`（TDL2048、EndgameTablebase、macroxue、nneonneo、ziap、2048-rl、evil-2048/c2048 资料等）；只做许可/事实核对，不执行未审核脚本。
+- TDL2048+：MIT（代码+模型）；commit `a99f620…`；模型 `4x6patt.w.xz` 164,834,696 B（HTTP HEAD）；正式引入前重新核 SHA256 并保留 LICENSE。
+- GPL（EGTB/macroxue）：绝不并入正式源码；EGTB 的只读上限探针是 REQ-008 可选、独立、非阻塞。
+- Evil 参考（[c2048], evil-2048, HardMode-2048 等）：思想参考/许可清晰的独立实现；不复制代码入第一方，除非登记 MIT 许可与 commit。
+- Python 只用于研究/工具（非产品运行时）；产品核心为 C++20。
+
+## 7. 关键风险与应对（实施层）
+
+| 风险 | 早期信号 | 应对 |
+|---|---|---|
+| Core 规则差分发现大量不匹配 | 65536 行/随机板有 diff | 停在 M1 修规则，不放行 AI/UI；保存失败样例 |
+| TDL 在本机慢 | 10–30 局/10 步已超预算 | 调 depth/`BMI2=no`/线程；按批准目标记录例外，不自己降低用户标准 |
+| TDL 适配坐标/旋转错 | 合法步被 core 拒或明显弱 | 用已知方向样例/随机合法步校验；第三方隔离，不改 core 迁就 |
+| H2 概率实现/采样偏差 | 实测 cell 频率不匹配 | 重算整数权重/抽签序列；加固定样本；不改公式语义 |
+| Hell minimax 分支爆炸/延迟高 | 单步思考超目标/卡 UI | 先浅层/剪枝/迭代加深；在 worker 跑；不能偷偷换成随机期望 |
+| 网页/Android 范围膨胀 | E2E 清单掉项 | 冻结旧功能清单，按 M6/M7 验收；不顺手加需求 |
+
+## 8. 近期可执行清单（接下来几步）
+
+- [x] M0 KIT 落地并门禁通过（`7981f26`）
+- [x] **M1a**：写 `src/core/board.h`、`rng.h`、`rules.h/.cpp` + 慢速参考 + 65536 行/随机差分测试（2026-12-26，KIT 全绿）
+- [ ] **M1b**：`spawn_policy` + `game`（初始两格/移动/生成/undo）+ 固定种子测试
+- [ ] M1 完整 gate + 本地提交
+- [ ] M2 TDL2048 适配（先 10–30 局小批量测速）
+- [ ] M3 bench CLI（100 局决策/1000 局确认）
+- [ ] M4 easy/hard H2 + PolicyExpectimax
+- [ ] M5 hell 生成 + minimax AI
+- [ ] M6/M7 前端
+- [ ] M8/M9 S5/S6

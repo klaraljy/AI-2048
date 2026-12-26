@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.5.0
+version: 0.6.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,12 +21,12 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已于 2026-12-26 获批；**S4 进行中**。首个切片 **KIT 已完成并实测通过**（Debug+Release 构建/测试、clang-format、clang-tidy、4 个负例自测全过）；下一步才写第一条产品代码（core）。
+- **阶段**：S2、S3 已于 2026-12-26 获批；**S4 进行中**。KIT 已完成；**M1a Core 规则基础已完成**（board/rng/rules + 65536 行差分/随机板参考/边界/PRNG 共 11 个 CTest 全过，KIT 全绿）；下一步 **M1b**（SpawnPolicy/Game/undo/固定种子）。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.5.0（S3 Approved + KIT verified，2026-12-26）。
+- **Version**：0.6.0（S3 Approved + KIT + M1a core rules，2026-12-26）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`、根 `AGENTS.md`、KIT 配置/脚本（`.clang-format`、`.clang-tidy`、`.editorconfig`、`.gitignore`、`CMakeLists.txt`、`CMakePresets.json`、`scripts/kit-check.ps1`、`src/kit/`、`tests/kit/`）与 `build/`（已忽略）；**尚无产品代码**。KIT 实测日志：`E:\DeepSeekProjects\_tmp\AI-2048-2\evidence\kit-check.log`。
+- **当前已存在内容**：`docs/`（含详细实施计划）、根 `AGENTS.md`、KIT 配置/脚本、`src/kit/`、`tests/kit/`、`src/core/{board,rng,rules}`、`tests/core/` 与 `build/`（已忽略）。**尚无 SpawnPolicy/Game/UI/AI 产品代码**。KIT 日志：`evidence\kit-check-m1a.log`。
 - **当前 baseline 事实**：旧 AI 文档约 7 万分（3 局小样本，未复验）**只作历史、不记录为新基线**；旧 normal 实际为 15% 生成 4（见下），**不是标准规则**；TDL2048+ 尚未在本机构建/运行；旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
 - **当前功能**：未实现。UI/Android 功能基线以旧项目只读源码/文档和 S3 对齐清单为准。
@@ -122,6 +122,7 @@ Package/deliver:  (S6 定)
 ## 9. Documentation Map
 
 - 项目计划：[docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md)（Approved，v0.3.0）
+- 详细实施长计划：[docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)（S4 Active）
 - 技术研究：[docs/TECH_RESEARCH.md](docs/TECH_RESEARCH.md)（Approved）
 - 编码规范：[docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)（Approved）
 - ADR-001 技术栈：[docs/ADR/ADR-001-technology-stack.md](docs/ADR/ADR-001-technology-stack.md)（Approved）

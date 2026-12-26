@@ -4,7 +4,12 @@ Checks: >
   clang-analyzer-*,
   cppcoreguidelines-*,
   performance-*,
-  portability-*
+  portability-*,
+  -cppcoreguidelines-pro-bounds-constant-array-index
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*[\\/](src|tests)[\\/].*'
 FormatStyle: file
+
+# Deliberate exception: std::array dynamic indexing is our canonical board access
+# (loops/indices are checked); the constant-index-only check is unusable for it.
+# It does not replace bounds testing; the rules tests cover valid indices.

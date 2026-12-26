@@ -1,0 +1,5 @@
+InheritParentConfig: true
+
+# Test fixtures are allowed literal board states, seeds and iteration counts.
+# Production code (src/) keeps the magic-number and swappable-parameter checks.
+Checks: '-cppcoreguidelines-avoid-magic-numbers,-bugprone-easily-swappable-parameters'
