@@ -45,8 +45,11 @@ target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
 add_library(
   ai2048_ai
   STATIC
+    src/ai/adversarial_advisor.cpp
+    src/ai/adversarial_spawner.cpp
     src/ai/baseline_advisor.cpp
     src/ai/board_evaluation.cpp
+    src/ai/greedy_advisor.cpp
     src/ai/policy_expectimax_advisor.cpp
     src/ai/tdl2048_advisor.cpp
 )
@@ -138,6 +141,7 @@ if(BUILD_TESTING)
   )
   add_executable(
     ai2048_bench_tests
+    tests/ai/adversarial_test.cpp
     tests/ai/baseline_advisor_test.cpp
     tests/ai/policy_expectimax_advisor_test.cpp
     tests/bench/bench_test.cpp

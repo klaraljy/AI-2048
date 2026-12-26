@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ai/move_advisor.h"
+#include "core/deterministic_spawner.h"
 #include "core/ruleset.h"
 
 namespace ai2048::bench {
@@ -30,6 +31,7 @@ struct ArmSpec {
   std::string description;
   ai::MoveAdvisor* advisor = nullptr;
   core::RulesetId ruleset = core::RulesetId::kStdV1;
+  core::DeterministicSpawner* spawner = nullptr;
 };
 
 struct ArmRun {

@@ -67,7 +67,7 @@ struct GameRun {
 
 [[nodiscard]] std::optional<GameRun> RunGame(const ArmSpec& spec, std::uint64_t seed,
                                              std::string* error) {
-  auto game = core::Game::New(spec.ruleset, seed);
+  auto game = core::Game::New(spec.ruleset, seed, spec.spawner);
   if (!game.has_value()) {
     SetError(error, "could not create core Game for seed " + std::to_string(seed));
     return std::nullopt;

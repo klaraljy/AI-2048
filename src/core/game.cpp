@@ -1,6 +1,9 @@
 #include "core/game.h"
 
 #include <array>
+#include <cstddef>
+
+#include "core/deterministic_spawner.h"
 
 namespace ai2048::core {
 namespace {
@@ -12,11 +15,17 @@ constexpr std::array<Direction, 4> kDirections = {Direction::kUp, Direction::kDo
 
 Game::Game(RulesetId ruleset, std::uint64_t seed) noexcept : ruleset_(ruleset), rng_(seed) {}
 
-std::optional<Game> Game::New(RulesetId ruleset, std::uint64_t seed) {
-  if (!IsStochasticRuleset(ruleset)) {
+std::optional<Game> Game::New(RulesetId ruleset, std::uint64_t seed,
+                              DeterministicSpawner* deterministic_spawner) {
+  if (ruleset == RulesetId::kHellV1) {
+    if (deterministic_spawner == nullptr) {
+      return std::nullopt;
+    }
+  } else if (!IsStochasticRuleset(ruleset)) {
     return std::nullopt;
   }
   Game game(ruleset, seed);
+  game.deterministic_spawner_ = deterministic_spawner;
   if (!game.SpawnOne().has_value()) {
     return std::nullopt;
   }
@@ -28,11 +37,36 @@ std::optional<Game> Game::New(RulesetId ruleset, std::uint64_t seed) {
 }
 
 std::optional<SpawnOutcome> Game::SpawnOne() noexcept {
-  auto spawn = SampleSpawn(board_, ruleset_, rng_);
+  const RulesetId opening_ruleset = ruleset_ == RulesetId::kHellV1 ? RulesetId::kStdV1 : ruleset_;
+  auto spawn = SampleSpawn(board_, opening_ruleset, rng_);
   if (!spawn.has_value()) {
     return std::nullopt;
   }
   board_[static_cast<std::size_t>(spawn->cell)] = spawn->exponent;
+  return spawn;
+}
+
+std::optional<SpawnOutcome> Game::SpawnPostMove() noexcept {
+  std::optional<SpawnOutcome> spawn;
+  if (ruleset_ == RulesetId::kHellV1) {
+    if (deterministic_spawner_ == nullptr) {
+      return std::nullopt;
+    }
+    spawn = deterministic_spawner_->ChooseSpawn(board_);
+  } else {
+    spawn = SampleSpawn(board_, ruleset_, rng_);
+  }
+  if (!spawn.has_value()) {
+    return std::nullopt;
+  }
+  if (spawn->cell < 0 || spawn->cell >= kCellCount) {
+    return std::nullopt;
+  }
+  const auto position = static_cast<std::size_t>(spawn->cell);
+  if (board_[position] != kEmptyExponent || (spawn->exponent != 1U && spawn->exponent != 2U)) {
+    return std::nullopt;
+  }
+  board_[position] = spawn->exponent;
   return spawn;
 }
 
@@ -69,7 +103,7 @@ MoveOutcome Game::ApplyMove(Direction direction) {
   score_ += move.score_gained;
   ++step_count_;
   outcome.move = move;
-  outcome.spawn = SpawnOne();
+  outcome.spawn = SpawnPostMove();
   game_over_ = !HasLegalMove(board_);
   ++state_seq_;
   outcome.snapshot = Snapshot();

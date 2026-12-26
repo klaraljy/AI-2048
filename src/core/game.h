@@ -15,6 +15,8 @@
 
 namespace ai2048::core {
 
+class DeterministicSpawner;
+
 inline constexpr std::size_t kMaxUndoDepth = 1024;
 
 struct GameSnapshot {
@@ -33,11 +35,13 @@ struct MoveOutcome {
   GameSnapshot snapshot{};
 };
 
-// Rules engine with one active stochastic ruleset. hell-v1 is constructed through its own
-// deterministic spawner (M5); New() deliberately returns nullopt for it until then.
+// Rules engine with one active ruleset. Stochastic modes own their RNG. hell-v1 opens with two
+// standard random tiles and then delegates every post-move spawn to the supplied deterministic
+// spawner (which is owned by the caller and must outlive the Game).
 class Game {
  public:
-  [[nodiscard]] static std::optional<Game> New(RulesetId ruleset, std::uint64_t seed);
+  [[nodiscard]] static std::optional<Game> New(
+      RulesetId ruleset, std::uint64_t seed, DeterministicSpawner* deterministic_spawner = nullptr);
 
   [[nodiscard]] MoveOutcome ApplyMove(Direction direction);
   [[nodiscard]] bool Undo();
@@ -56,10 +60,12 @@ class Game {
   Game(RulesetId ruleset, std::uint64_t seed) noexcept;
 
   [[nodiscard]] std::optional<SpawnOutcome> SpawnOne() noexcept;
+  [[nodiscard]] std::optional<SpawnOutcome> SpawnPostMove() noexcept;
   void PushHistory(const HistoryEntry& entry);
 
   RulesetId ruleset_;
   Rng rng_;
+  DeterministicSpawner* deterministic_spawner_ = nullptr;
   Board board_{};
   std::uint64_t score_ = 0;
   std::uint64_t step_count_ = 0;
