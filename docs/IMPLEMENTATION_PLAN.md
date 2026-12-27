@@ -31,7 +31,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
 | KIT | **完成**：Debug+Release 构建、当前 CTest **54/54**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-m7.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建已落盘**；54 CTest + Chrome CDP E2E + debug APK；Android 设备运行/JNI 对拍待补，S5/S6 待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建 + M8 S5 文档候选已落盘**；54 CTest + Chrome CDP E2E + debug APK；Android 设备运行/JNI 对拍、用户 S5 确认与 M9 交付待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -183,6 +183,8 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M8 S5 全量验证
 
+**进度（2026-12-27，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..016，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（16 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。本轮证据汇总：KIT 54/54、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP、Android 构建/假桥 CDP、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 无 Android 真机/模拟器运行证据（E3 构建/模拟桥接 only）；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
+
 - 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
 - 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。
 - 红检：每个 bug 修复有先失败后通过的证据；跨模块/公共契约/核心流程改动跑全量。
@@ -247,4 +249,5 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [x] M5 hell 生成 + minimax AI（核心/测试/100 局基准；UI 端撤销与记录待 M6）
 - [x] M6 Windows 网页端（用户原版 UI/动画/音效保留，接新 C++ host；自动化 E2E 通过，待用户实机试玩反馈）
 - [ ] M7 Android 升级（APK 构建/资源同步/模拟桥接已完成；设备运行与 JNI 对拍待补）
-- [ ] M8/M9 S5/S6
+- [ ] M8 S5 全量验证（TEST_PLAN/ledger/证据候选已建；待用户确认 S5）
+- [ ] M9 S6 交付（HANDOFF 待做）

@@ -1,6 +1,6 @@
 ---
 id: AI2048-2-AGENTS
-version: 0.14.0
+version: 0.15.0
 status: Approved
 owner: klaraljy
 stage: S4
@@ -21,12 +21,12 @@ related: docs/PROJECT_PLAN.md, docs/TECH_RESEARCH.md, docs/CODING_STANDARDS.md, 
 
 ## 2. Current Facts
 
-- **阶段**：S2、S3 已获批；**S4 进行中**。M1~M5 核心 + M6 用户原版 UI 已落盘（CTest 54/54、KIT 全绿）；**M7 Android shell/APK 已构建**，但无设备/模拟器，运行期与 JNI 对拍未完成；下一步补 Android E3→E4 证据 → M8/S5 → M9/S6（1000 局/400k SHOULD、4-ply 性能另行补证）。
+- **阶段**：S2、S3 已获批；**S4 实现至 M7；S5 候选证据已建（未批准）**。M1~M5 核心、M6 用户原版 UI、M7 Android APK 构建已落盘（54/54 CTest、KIT 全绿）；`docs/TEST_PLAN.md`（TEST-001..016）与 `docs/EVIDENCE_LEDGER.yaml` 已建。**未完成**：Android 真机/模拟器运行与对拍（AC-007）、1000 局/400k SHOULD、4-ply 性能、用户试玩与 S5 确认、M9 HANDOFF/交付（请保持目标 active，待用户确认后进 S6）。
 - **计划编号约定（v0.3.0）**：S3 必须沿用 `PROJECT_PLAN.md` 的 `REQ-001..011` / `AC-001..011` / `TASK-001..012`；其中 **REQ-008/AC-008 是可选、非阻塞的 EGTB 上限探针（COULD）**；**REQ-010/AC-010 = hell-v1、REQ-011/AC-011 = hell 专用 minimax AI（均 MUST，2026-12-26 用户确认新增）**；TASK-010 → REQ-009/AC-009、TASK-011 → REQ-010/AC-010、TASK-012 → REQ-011/AC-011。
-- **Version**：0.14.0（S3 Approved + KIT + M1~M6 + M7 Android APK 构建，2026-12-27）。
+- **Version**：0.15.0（S3 Approved + M1~M7 + S5 候选测试计划/证据，2026-12-27）。
 - **Git**：本地 `main` 仓库，无 remote（**不关联旧仓库、不推送远程**）；KIT 基线提交 `7981f26`，当前 HEAD 用 `git log -1` 查看。
 - **旧仓库**：`E:\DeepSeekProjects\AI-2048`，`main@575797a`，MIT，**只读**参考；不可修改、不可格式化、不可删除。
-- **当前已存在内容**：`docs/`（含实施计划、`WEB_UI.md`、`ANDROID.md`、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`（含 `DeterministicSpawner` hook、`MoveTileTrace`）、`src/ai/`、`src/bench/`、`src/cli/`、`src/protocol/`、`src/host/`、`src/session/`（共享 `GameSession`）、`web/`（用户原版 UI 适配）、`android/`（WebView+JNI shell、可离线构建 debug APK）、`scripts/web-smoke.ps1`、`scripts/sync-web-assets.ps1`、`scripts/android-build.ps1`、`assets/icon/ai2048.ico`、`start-ai2048-2.bat`、`tools/launch-ai2048-2.ps1`、`tools/install-shortcut-ai2048-2.ps1`、`tests/`（54 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。权重 `4x6patt.w` 只在缓存，不入 Git。
+- **当前已存在内容**：`docs/`（含实施计划、`WEB_UI.md`、`ANDROID.md`、`TEST_PLAN.md`、`EVIDENCE_LEDGER.yaml`、`THIRD_PARTY.md`）、KIT 配置/脚本、`src/core/`（含 `DeterministicSpawner` hook、`MoveTileTrace`）、`src/ai/`、`src/bench/`、`src/cli/`、`src/protocol/`、`src/host/`、`src/session/`（共享 `GameSession`）、`web/`（用户原版 UI 适配）、`android/`（WebView+JNI shell、可离线构建 debug APK）、`scripts/web-smoke.ps1`、`scripts/sync-web-assets.ps1`、`scripts/android-build.ps1`、`assets/icon/ai2048.ico`、`start-ai2048-2.bat`、`tools/launch-ai2048-2.ps1`、`tools/install-shortcut-ai2048-2.ps1`、`tests/`（54 CTest）、`third_party/tdl2048/`、`benchmarks/seeds-v1-{100,1000}.txt`、`build/`（已忽略）。权重 `4x6patt.w` 只在缓存，不入 Git。
 - **当前 baseline 事实**：旧 AI 文档约 7 万分只作历史、不记录为新基线；旧 normal 是 15% 生成 4，不是标准规则。标准 TDL 2-ply paired 100 局（Release 342da92）：均分 393,240.56、32768 到达率 31%、配对差 388,250，95% CI [364,451.5, 412,048.5] 显著；threads 2 逐局同单线程。M4 Policy 100 局：easy d1 5,281.16 / hard d1 4,118.76 / easy d2 10,593 / hard d2 8,603.32。**M5 hell（Release d078276，seeds-v1-100，单线程）**：AdversarialAdvisor depth1 均分 1,216.68、最大 256、110.96 步，对贪心 866.84/128/92.48，配对差 349.84 CI [251.47, 448.21] 显著；depth2 均分 2,164.2、最大 512、174.81 步，对同一贪心配对差 1,297.36 CI [1,112.35, 1,482.37] 显著；depth1 每步均值 2.32µs、depth2 107.58µs。这些不混标准表。400k SHOULD、1000 局确认、4-ply 基准未达成（4-ply 5 局超 10 分钟终止）。报告在 `_tmp\AI-2048-2\evidence\`。旧 Android 无真机验收记录。
 - **已知文档冲突/陷阱**：旧 README/AGENTS 对难度的描述互相矛盾；旧 `engine/src/core/game.h:36-39` 的 `kFourSpawnNormal=150`（15%）；旧 hard 的权重常量与注释有漂移。新项目的 normal 必须是原版 90% 2 / 10% 4。
 - **当前功能**：C++ core（四规则、固定种子 Game/undo、hell 确定性 spawner hook、走子动画轨迹 `MoveTileTrace`）+ TDL/Policy/Adversarial AI + `ai2048-cli bench` + `ai2048-host` + 用户原版 UI 接入新 C++ host（默认旧 UI 困难+最强；桌面快捷方式 **AI-2048-2**，同旧图标）。Android `android/`：系统 Activity+WebView 本地资产 + `NativeBridge.send` + shared `GameSession::HandleBlocking`；debug APK 可构建，三 ABI，无 INTERNET 权限，资源同步清单 + KIT check；标准 TDL 权重未打包（明确 `ai_unavailable`），easy/hard/hell 第一方 AI 可用。**Android 尚未在真机/模拟器运行**（adb 空，无 emulator/system image）；AC-007 运行期/对拍未关。
@@ -147,7 +147,9 @@ TDL weight smoke: & '.\build\windows-release\ai2048_tdl_weight_smoke.exe' 'E:\De
 - 正式需求：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)（S3 Approved）
 - 架构：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（S3 Approved）
 - ADR-002 架构与难度状态生成：[docs/ADR/ADR-002-architecture.md](docs/ADR/ADR-002-architecture.md)（S3 Approved）
-- 后续（S5/S6）：`docs/TEST_PLAN.md`、`docs/HANDOFF.md`
+- S5 候选测试计划：[docs/TEST_PLAN.md](docs/TEST_PLAN.md)
+- S5 候选证据台账：[docs/EVIDENCE_LEDGER.yaml](docs/EVIDENCE_LEDGER.yaml)（含 NOT_RUN/NOT_AVAILABLE；不是全部 PASS）
+- 后续（S6）：`docs/HANDOFF.md`（未创建，待 M9/用户确认 S5）
 - 旧项目只读历史：`E:\DeepSeekProjects\AI-2048\README.md`、`AGENTS.md`、`docs/brief.md`、`docs/lessons-learned.md`（只作历史，不能当新规则）
 
 ## 10. Delivery

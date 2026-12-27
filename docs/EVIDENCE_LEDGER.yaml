@@ -1,0 +1,179 @@
+schema_version: "1.0"
+project: AI-2048-2
+entries:
+  - id: EVID-001
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-002
+    requirement_id: REQ-002
+    acceptance_id: AC-002
+    task_id: TASK-003
+    test_id: TEST-002
+    command: "ctest --preset windows-release --no-tests=error"
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-003
+    requirement_id: REQ-003
+    acceptance_id: AC-003
+    task_id: TASK-004
+    test_id: TEST-003
+    command: "ai2048-cli bench --ai tdl --weights <4x6patt.w> --seeds benchmarks/seeds-v1-100.txt --paired-baseline --out evidence/tdl-vs-baseline-100.json"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 342da92
+    timestamp: "2026-12-26T23:46:58+08:00"
+  - id: EVID-004
+    requirement_id: REQ-004
+    acceptance_id: AC-004
+    task_id: TASK-005
+    test_id: TEST-004
+    command: "ctest --preset windows-release --no-tests=error  (SummaryTest/PairedTest among 54; paired report 100 seeds)"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-005
+    requirement_id: REQ-005
+    acceptance_id: AC-005
+    task_id: TASK-006
+    test_id: TEST-005
+    command: "ai2048-cli bench --ai policy --ruleset easy-v1|hard-mix-v1 --depth 1|2 --seeds benchmarks/seeds-v1-100.txt"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 6e40496
+    timestamp: "2026-12-26T23:58:11+08:00"
+  - id: EVID-006
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-006
+    command: "Chrome CDP old UI smoke (web-ui-old-cdp-smoke.mjs); Get-FileHash compare 7 preserved old web files"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: d2df9c8
+    timestamp: "2026-12-27T08:35:05+08:00"
+  - id: EVID-007
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: '& ''.\scripts\android-build.ps1'''
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 4ada7c8
+    timestamp: "2026-12-27T08:38:58+08:00"
+  - id: EVID-008
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-008
+    command: "Chrome CDP simulated AI2048Native bridge (web-ui-native-bridge-cdp-smoke.mjs)"
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 4ada7c8
+    timestamp: "2026-12-27T08:39:19+08:00"
+  - id: EVID-009
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-009
+    command: "adb devices (empty); emulator/system image absent; sdkmanager remote unavailable"
+    exit_code: null
+    status: NOT_AVAILABLE
+    evidence_level: E0
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-010
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-010
+    command: "Android vs Windows same-seed parity — not run (blocked by EVID-009)"
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-011
+    requirement_id: REQ-008
+    acceptance_id: AC-008
+    task_id: TASK-009
+    test_id: TEST-011
+    command: "EGTB Standalone optional probe — not run (COULD, not downloaded)"
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-012
+    requirement_id: REQ-009
+    acceptance_id: AC-009
+    task_id: TASK-010
+    test_id: TEST-012
+    command: "S5 docs candidate; HANDOFF/final delivery pending M9 and user approval"
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E1
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-013
+    requirement_id: REQ-010
+    acceptance_id: AC-010
+    task_id: TASK-011
+    test_id: TEST-013
+    command: "ctest --preset windows-release --no-tests=error + Chrome CDP hell undo smoke"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-014
+    requirement_id: REQ-011
+    acceptance_id: AC-011
+    task_id: TASK-012
+    test_id: TEST-014
+    command: "ai2048-cli bench --ai adversarial --ruleset hell-v1 --depth 2 --paired-greedy --seeds benchmarks/seeds-v1-100.txt"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: d078276
+    timestamp: "2026-12-27T00:07:35+08:00"
+  - id: EVID-015
+    requirement_id: REQ-003
+    acceptance_id: AC-003
+    task_id: TASK-004
+    test_id: TEST-015
+    command: "TDL 1000-game confirmation — not run (only 100 seeds measured)"
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-016
+    requirement_id: REQ-003
+    acceptance_id: AC-003
+    task_id: TASK-004
+    test_id: TEST-016
+    command: "TDL 4-ply trial — not run; earlier 5-game trial exceeded 10 minutes and was terminated"
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: e8717ea
+    timestamp: "2026-12-27T08:47:00+08:00"
