@@ -55,6 +55,7 @@ add_library(
     src/ai/board_evaluation.cpp
     src/ai/greedy_advisor.cpp
     src/ai/hell_exact_advisor.cpp
+    src/ai/hard_hybrid_advisor.cpp
     src/ai/policy_expectimax_advisor.cpp
     src/ai/strong_board_evaluation.cpp
     src/ai/tdl_adaptive_advisor.cpp

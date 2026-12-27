@@ -101,18 +101,26 @@ std::optional<core::Direction> PolicyExpectimaxAdvisor::Suggest(const core::Boar
   double best_value = std::numeric_limits<double>::lowest();
   std::optional<core::Direction> best_direction;
   for (const core::Direction direction : kDirections) {
-    const core::MoveResult move = core::Move(board, direction);
-    if (!move.moved) {
+    const auto value = EvaluateMove(board, direction);
+    if (!value.has_value()) {
       continue;
     }
-    const double value = static_cast<double>(move.score_gained) +
-                         ExpectedAfterSpawnValue(move.board, depth_ply_, ruleset_);
-    if (!best_direction.has_value() || value > best_value) {
-      best_value = value;
+    if (!best_direction.has_value() || value.value() > best_value) {
+      best_value = value.value();
       best_direction = direction;
     }
   }
   return best_direction;
+}
+
+std::optional<double> PolicyExpectimaxAdvisor::EvaluateMove(const core::Board& board,
+                                                            core::Direction direction) const {
+  const core::MoveResult move = core::Move(board, direction);
+  if (!move.moved) {
+    return std::nullopt;
+  }
+  return static_cast<double>(move.score_gained) +
+         ExpectedAfterSpawnValue(move.board, depth_ply_, ruleset_);
 }
 
 }  // namespace ai2048::ai

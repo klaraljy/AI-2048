@@ -18,6 +18,7 @@
 #include "ai/adversarial_spawner.h"
 #include "ai/baseline_advisor.h"
 #include "ai/greedy_advisor.h"
+#include "ai/hard_hybrid_advisor.h"
 #include "ai/hell_exact_advisor.h"
 #include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
@@ -48,6 +49,7 @@ constexpr int kDefaultDepthPly = 2;
 constexpr int kDefaultPolicyDepthPly = 1;
 constexpr int kDefaultAdversarialDepthPly = 1;
 constexpr int kDefaultAdaptiveBaseDepth = 3;
+constexpr int kHybridPolicyDepth = 2;
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
 constexpr int kMaxExactDepthPly = 5;
@@ -61,6 +63,7 @@ struct BenchCliOptions {
   std::string ruleset = "std-v1";
   int depth_ply = kDefaultDepthPly;
   int adaptive_empty_threshold = 8;
+  int hybrid_top_k = 2;
   std::size_t threads = kDefaultThreads;
   std::size_t limit = 0;
   std::filesystem::path weights_path;
@@ -76,8 +79,9 @@ void PrintUsage(std::ostream& out) {
   out << "ai2048-cli " << AI2048_APP_VERSION << " (commit " << AI2048_GIT_COMMIT << ")\n";
   out << "Usage:\n";
   out << "  ai2048-cli version\n";
-  out << "  ai2048-cli bench --ai tdl|tdl-adaptive|baseline|policy|adversarial|exact --seeds "
-         "<seed-file> --out <report.json>\n";
+  out << "  ai2048-cli bench --ai "
+         "tdl|tdl-adaptive|hard-hybrid|baseline|policy|adversarial|exact --seeds <seed-file> "
+         "--out <report.json>\n";
   out << "      [--ruleset std-v1|easy-v1|hard-mix-v1] [--depth N] [--threads 1] [--limit N]\n";
   out << "      [--weights <4x6patt.w>] [--paired-baseline] [--paired-greedy]\n";
   out << "\n";
@@ -88,6 +92,8 @@ void PrintUsage(std::ostream& out) {
   out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
   out << "            --paired-greedy adds a greedy heuristic arm for --ai adversarial hell-v1.\n";
   out << "            tdl-adaptive uses depth+1 when empties <= --adaptive-empty (default 8).\n";
+  out << "            hard-hybrid: TDL top K (--hybrid-k, default 2) re-ranked by real hard chance "
+         "Policy depth2.\n";
 }
 
 [[nodiscard]] std::string NextValue(const std::span<char*>& args, std::size_t* index,
@@ -133,6 +139,8 @@ void PrintUsage(std::ostream& out) {
     } else if (flag == "--adaptive-empty") {
       options.adaptive_empty_threshold =
           static_cast<int>(ParseSize(NextValue(args, &index, flag), "adaptive-empty"));
+    } else if (flag == "--hybrid-k") {
+      options.hybrid_top_k = static_cast<int>(ParseSize(NextValue(args, &index, flag), "hybrid-k"));
     } else if (flag == "--seeds") {
       options.seeds_path = NextValue(args, &index, flag);
     } else if (flag == "--out") {
@@ -149,9 +157,10 @@ void PrintUsage(std::ostream& out) {
     }
   }
   if (options.ai != "tdl" && options.ai != "tdl-adaptive" && options.ai != "baseline" &&
-      options.ai != "policy" && options.ai != "adversarial" && options.ai != "exact") {
+      options.ai != "policy" && options.ai != "adversarial" && options.ai != "exact" &&
+      options.ai != "hard-hybrid") {
     throw std::runtime_error(
-        "--ai must be tdl, tdl-adaptive, baseline, policy, adversarial, or exact");
+        "--ai must be tdl, tdl-adaptive, hard-hybrid, baseline, policy, adversarial, or exact");
   }
   const auto parsed_ruleset = core::ParseRuleset(options.ruleset);
   if (!parsed_ruleset.has_value()) {
@@ -170,6 +179,9 @@ void PrintUsage(std::ostream& out) {
   if (options.ai == "tdl-adaptive" && !options.depth_specified) {
     options.depth_ply = kDefaultAdaptiveBaseDepth;
   }
+  if (options.ai == "hard-hybrid" && !options.depth_specified) {
+    options.depth_ply = kDefaultAdaptiveBaseDepth;
+  }
   if (options.ai == "baseline" || options.paired_baseline) {
     if (options.ruleset_id != core::RulesetId::kStdV1) {
       throw std::runtime_error("tdl/baseline/--paired-baseline require --ruleset std-v1");
@@ -180,6 +192,10 @@ void PrintUsage(std::ostream& out) {
   } else if (options.ai == "policy") {
     if (options.ruleset_id == core::RulesetId::kHellV1) {
       throw std::runtime_error("policy advisor is not for hell-v1; use --ai adversarial");
+    }
+  } else if (options.ai == "hard-hybrid") {
+    if (options.ruleset_id != core::RulesetId::kHardMixV1) {
+      throw std::runtime_error("--ai hard-hybrid requires --ruleset hard-mix-v1");
     }
   } else if (options.ai == "adversarial" || options.ai == "exact") {
     if (options.ruleset_id != core::RulesetId::kHellV1) {
@@ -204,6 +220,12 @@ void PrintUsage(std::ostream& out) {
   if ((options.ai == "tdl" || options.ai == "tdl-adaptive" || options.paired_baseline) &&
       options.weights_path.empty()) {
     throw std::runtime_error("--weights is required for tdl/tdl-adaptive or --paired-baseline");
+  }
+  if (options.ai == "hard-hybrid" && options.weights_path.empty()) {
+    throw std::runtime_error("--weights is required for hard-hybrid");
+  }
+  if (options.ai == "hard-hybrid" && (options.hybrid_top_k < 1 || options.hybrid_top_k > 4)) {
+    throw std::runtime_error("--hybrid-k must be in [1, 4]");
   }
   if (options.ai != "tdl" && options.paired_baseline) {
     throw std::runtime_error("--paired-baseline requires --ai tdl");
@@ -247,6 +269,7 @@ int RunBench(const std::span<char*>& args) {
 
   std::optional<ai::Tdl2048Advisor> tdl_advisor;
   std::optional<ai::TdlAdaptiveAdvisor> adaptive_advisor;
+  std::optional<ai::HardHybridAdvisor> hard_hybrid_advisor;
   std::optional<ai::PolicyExpectimaxAdvisor> policy_advisor;
   std::optional<ai::AdversarialAdvisor> adversarial_advisor;
   std::optional<ai::HellExactAdvisor> exact_advisor;
@@ -275,6 +298,15 @@ int RunBench(const std::span<char*>& args) {
                                                       options.adaptive_empty_threshold, &error);
     if (!adaptive_advisor.has_value()) {
       std::cerr << "TDL adaptive advisor error: " << error << "\n";
+      return 1;
+    }
+  }
+  if (options.ai == "hard-hybrid") {
+    hard_hybrid_advisor = ai::HardHybridAdvisor::Create(
+        options.ruleset_id, options.weights_path.string(),
+        ai::HardHybridConfig{options.depth_ply, kHybridPolicyDepth, options.hybrid_top_k}, &error);
+    if (!hard_hybrid_advisor.has_value()) {
+      std::cerr << "hard hybrid advisor error: " << error << "\n";
       return 1;
     }
   }
@@ -321,6 +353,17 @@ int RunBench(const std::span<char*>& args) {
              std::to_string(options.adaptive_empty_threshold) + "; deterministic depth rule",
          &*adaptive_advisor, options.ruleset_id,
          options.ruleset_id == core::RulesetId::kHellV1 ? &adversarial_spawner : nullptr});
+  } else if (options.ai == "hard-hybrid") {
+    if (!hard_hybrid_advisor.has_value()) {
+      std::cerr << "hard hybrid advisor is not available\n";
+      return 1;
+    }
+    specs.push_back(
+        {"hard-hybrid-tdl" + std::to_string(options.depth_ply) + "p-policy2-k" +
+             std::to_string(options.hybrid_top_k),
+         "TDL top K candidates re-ranked by first-party PolicyExpectimax depth2 with real hard "
+         "ComputeSpawnWeights",
+         &*hard_hybrid_advisor, options.ruleset_id});
   } else if (options.ai == "policy") {
     if (!policy_advisor.has_value()) {
       std::cerr << "policy advisor is not available\n";

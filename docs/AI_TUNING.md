@@ -175,6 +175,13 @@ seed 0 的 d4 均变为 282,088（基准缓存 1 为 272,492），16 MiB 时单�
 1.8 小时/100 局），128 MiB 时 220s；更糟的是 16 MiB 下 d3 20 局超过 300s（未设缓存
 时约 55s），因为每步清空大表成本过高。已把该改动回退，bridge 保持原样；不采用。
 
+**hard 混合候选重排首试（失败）**：新增 bench-only `HardHybridAdvisor`（`--ai hard-hybrid
+--hybrid-k K`）：让 TDL d3 只提出前 K 个合法方向，再用真实 hard chance 的第一方
+`PolicyExpectimaxAdvisor` depth2 对这 K 个方向评分重排。`K=2` 20 局均分 **41,269.8**
+（max 4096、2048/4096 到达率未提升、每步均值 590µs/p95 1.36ms），远低于 TDL d3
+同样 20 局的 **188,830**；原因是弱 Policy 分数覆盖了 TDL 的强排序。未采用、未接入
+生产路由；hard 仍 TDL 3p 194,382.08（100 局）。保留 bench hook 供后续加权融合思路。
+
 ## 失败/已撤销的候选
 
 - `PolicyExpectimax` 叶子直接换成 TDL pattern（`method::common` 以及正确 specialized

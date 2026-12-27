@@ -20,6 +20,8 @@ class PolicyExpectimaxAdvisor final : public MoveAdvisor {
                                                                      std::string* error);
 
   [[nodiscard]] std::optional<core::Direction> Suggest(const core::Board& board) override;
+  [[nodiscard]] std::optional<double> EvaluateMove(const core::Board& board,
+                                                   core::Direction direction) const;
   [[nodiscard]] core::RulesetId ruleset() const noexcept { return ruleset_; }
   [[nodiscard]] int depth_ply() const noexcept { return depth_ply_; }
 

@@ -119,6 +119,58 @@ std::optional<int> PickMove(const core::Board& exponents, int depth_ply, std::st
   }
 }
 
+std::optional<std::array<double, 4>> MoveValues(const core::Board& exponents, int depth_ply,
+                                                std::string* error) {
+  const std::lock_guard<std::mutex> lock(g_mutex);
+  if (!g_loaded) {
+    SetError(error, "TDL2048+ weights have not been loaded");
+    return std::nullopt;
+  }
+  if (depth_ply < 1 || depth_ply > 12) {
+    SetError(error, "TDL2048+ depth must be in [1, 12]");
+    return std::nullopt;
+  }
+  try {
+    moporgic::cache::refresh();
+    moporgic::board board;
+    for (std::size_t index = 0; index < exponents.size(); ++index) {
+      board.at5(static_cast<u32>(index), static_cast<u32>(exponents[index]));
+    }
+    moporgic::board search_board = board;
+    int downgrades = 0;
+    while ((search_board.scale80() & ~0xFFFFu) != 0 && downgrades < 32) {
+      search_board.shift80(1);
+      ++downgrades;
+    }
+    if ((search_board.scale80() & ~0xFFFFu) != 0) {
+      SetError(error, "TDL2048+ could not downgrade high tiles for move values");
+      return std::nullopt;
+    }
+    moporgic::utils::options::option options;
+    options["make"] = "4x6patt";
+    options["spec"] = "4x6patt";
+    options["search"] = std::to_string(depth_ply) + "p";
+    moporgic::method method = moporgic::method::parse(options);
+    moporgic::select best;
+    best(search_board, moporgic::feature::feats(), method);
+    if (!best) {
+      SetError(error, "TDL2048+ found no legal move");
+      return std::nullopt;
+    }
+    std::array<double, 4> values{};
+    for (std::size_t index = 0; index < values.size(); ++index) {
+      values[index] = static_cast<double>(best.move[index].esti);
+    }
+    return values;
+  } catch (const std::exception& exception) {
+    SetError(error, std::string("TDL2048+ move value search failed: ") + exception.what());
+    return std::nullopt;
+  } catch (...) {
+    SetError(error, "TDL2048+ move value search failed with an unknown exception");
+    return std::nullopt;
+  }
+}
+
 std::optional<core::Board> ApplyUpstreamOpcode(const core::Board& exponents, int opcode,
                                                std::string* error) {
   if (opcode < 0 || opcode > 3) {

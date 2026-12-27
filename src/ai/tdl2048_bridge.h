@@ -1,6 +1,7 @@
 #ifndef AI2048_AI_TDL2048_BRIDGE_H_
 #define AI2048_AI_TDL2048_BRIDGE_H_
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -19,6 +20,11 @@ namespace ai2048::ai::tdl_bridge {
 // depth_ply is the TDL search depth (1 means its one-step evaluation; use 2 or 4 for search).
 [[nodiscard]] std::optional<int> PickMove(const core::Board& exponents, int depth_ply,
                                           std::string* error);
+
+// Raw upstream state values for opcodes 0..3 (up/right/down/left); invalid moves are
+// very negative. Used by experimental hard candidate re-ranking without changing the search.
+[[nodiscard]] std::optional<std::array<double, 4>> MoveValues(const core::Board& exponents,
+                                                              int depth_ply, std::string* error);
 
 // Applies an upstream opcode (0=up, 1=right, 2=down, 3=left) to a core board and converts the
 // result back. Used by tests to verify the core<->upstream direction/board mapping.
