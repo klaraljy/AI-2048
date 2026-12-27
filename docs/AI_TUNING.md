@@ -181,6 +181,12 @@ seed 0 的 d4 均变为 282,088（基准缓存 1 为 272,492），16 MiB 时单�
 低于默认 bridge 的 188,830（同为前 20 seed），且跨查询缓存会引入历史依赖，不能保证
 提示查询不污染后续走子。该改动已完全回退，生产 hard 仍为 TDL 3p 194,382.08。
 
+**TDL 价值差选择性深搜首试（过慢，已回退）**：用 `MoveValues` 统计 3 个 hard seed 的
+TDL d3 前二价值差：中位 129.4、p25 34.3、≤10 的步占 9.4%。实现 bench-only
+`TdlGapAdvisor`：前二合法方向价值差 ≤10 才调用 d4，否则 d3；20 局运行超过 300 秒
+仍未完成（d4 单次代价过高，即使约 9% 的步也承担不起），因此未得到成绩、已撤销
+原型并回退，未接入生产。hard 仍 TDL 3p 194,382.08。
+
 **hard 混合候选重排首试（失败）**：新增 bench-only `HardHybridAdvisor`（`--ai hard-hybrid
 --hybrid-k K`）：让 TDL d3 只提出前 K 个合法方向，再用真实 hard chance 的第一方
 `PolicyExpectimaxAdvisor` depth2 对这 K 个方向评分重排。`K=2` 20 局均分 **41,269.8**
