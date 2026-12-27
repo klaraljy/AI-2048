@@ -8,8 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "ai/baseline_advisor.h"
-#include "ai/board_evaluation.h"
+#include "ai/strong_board_evaluation.h"
 #include "core/game.h"
 #include "core/rng.h"
 #include "core/rules.h"
@@ -28,7 +27,7 @@ constexpr std::array<core::Direction, 4> kDirections = {
 [[nodiscard]] double ReferenceAfterSpawnValue(const core::Board& board, core::RulesetId ruleset) {
   const core::SpawnWeights weights = core::ComputeSpawnWeights(board, ruleset);
   if (weights.total_weight == 0) {
-    return EvaluateBoard(board);
+    return EvaluateStrongBoard(board);
   }
   const double p4 = static_cast<double>(weights.value_four_weight) /
                     static_cast<double>(weights.value_total_weight);
@@ -42,7 +41,8 @@ constexpr std::array<core::Direction, 4> kDirections = {
     with_two[index] = 1U;
     core::Board with_four = board;
     with_four[index] = 2U;
-    const double branch = (1.0 - p4) * EvaluateBoard(with_two) + p4 * EvaluateBoard(with_four);
+    const double branch =
+        (1.0 - p4) * EvaluateStrongBoard(with_two) + p4 * EvaluateStrongBoard(with_four);
     expected += static_cast<double>(weights.cell_weights[index]) / total * branch;
   }
   return expected;
@@ -57,7 +57,8 @@ constexpr std::array<core::Direction, 4> kDirections = {
     if (!move.moved) {
       continue;
     }
-    const double value = ReferenceAfterSpawnValue(move.board, ruleset);
+    const double value =
+        static_cast<double>(move.score_gained) + ReferenceAfterSpawnValue(move.board, ruleset);
     if (!best_direction.has_value() || value > best_value) {
       best_value = value;
       best_direction = direction;
@@ -72,8 +73,9 @@ TEST(PolicyExpectimaxAdvisorTest, RejectsHellAndUnsupportedDepth) {
   EXPECT_FALSE(error.empty());
   EXPECT_FALSE(
       PolicyExpectimaxAdvisor::Create(core::RulesetId::kHardMixV1, 0, nullptr).has_value());
+  EXPECT_TRUE(PolicyExpectimaxAdvisor::Create(core::RulesetId::kHardMixV1, 3, nullptr).has_value());
   EXPECT_FALSE(
-      PolicyExpectimaxAdvisor::Create(core::RulesetId::kHardMixV1, 3, nullptr).has_value());
+      PolicyExpectimaxAdvisor::Create(core::RulesetId::kHardMixV1, 4, nullptr).has_value());
 }
 
 TEST(PolicyExpectimaxAdvisorTest, DepthOneUsesTheActiveRulesetWeights) {
@@ -99,26 +101,6 @@ TEST(PolicyExpectimaxAdvisorTest, DepthOneUsesTheActiveRulesetWeights) {
       EXPECT_EQ(actual, expected) << "ruleset=" << static_cast<int>(ruleset) << " step=" << step;
       ASSERT_TRUE(game->ApplyMove(actual.value()).move.moved);
     }
-  }
-}
-
-TEST(PolicyExpectimaxAdvisorTest, StandardPolicyMatchesFirstPartyBaseline) {
-  auto policy = PolicyExpectimaxAdvisor::Create(core::RulesetId::kStdV1, 1, nullptr);
-  ASSERT_TRUE(policy.has_value());
-  BaselineAdvisor baseline;
-  auto game = core::Game::New(core::RulesetId::kStdV1, 7U);
-  ASSERT_TRUE(game.has_value());
-  for (int step = 0; step < 60; ++step) {
-    const core::GameSnapshot snapshot = game->Snapshot();
-    if (snapshot.game_over) {
-      break;
-    }
-    const auto policy_move = policy->Suggest(snapshot.board);
-    const auto baseline_move = baseline.Suggest(snapshot.board);
-    ASSERT_TRUE(policy_move.has_value());
-    ASSERT_TRUE(baseline_move.has_value());
-    EXPECT_EQ(policy_move, baseline_move) << "step=" << step;
-    ASSERT_TRUE(game->ApplyMove(policy_move.value()).move.moved);
   }
 }
 

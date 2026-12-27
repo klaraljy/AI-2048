@@ -583,12 +583,15 @@ function rulesHtml() {
   </table>
   <p class="rule-note">
     标准模式使用 MIT TDL2048+ 4x6patt 权重和 expectimax；入门/中等/最强分别映射
-    TDL 2/3/4 层。简单与困难模式使用第一方 PolicyExpectimax（枚举当前 ruleset 的真实
-    生成权重），地狱使用独立的 AdversarialAdvisor minimax，不借用 TDL 的随机期望。
+    TDL 2/3/4 层。简单与困难模式在有 TDL 权重时跨规则复用 TDL2048+ expectimax
+    （简单 1/2 层、困难最强 3 层，沿用上游标准概率模型）；缺权重时回退第一方
+    PolicyExpectimax（按当前 ruleset 的真实生成权重枚举）。地狱使用独立的 AdversarialAdvisor minimax +
+    强评估，不借用 TDL 的随机期望；地狱生成规则仍使用冻结的第一方评估。
   </p>
   <p class="rule-note">
     AI 的建议只是建议：每个方向都要经过 core 的合法步校验才会落到棋盘上；AI 永不调用撤销。
-    标准模式需要加载 4x6patt.w，缺权重或引擎未连接时会显示明确错误，不会退回 JS 计算。
+    标准模式需要加载 4x6patt.w，缺权重会显示明确错误；简单/困难缺权重会自动使用第一方
+    PolicyExpectimax。引擎未连接时页面报错，不会退回 JS 规则计算。
   </p>
 
   <h3>AI 速度</h3>

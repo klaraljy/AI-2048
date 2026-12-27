@@ -30,6 +30,7 @@ constexpr int kTdlDepthStandard = 3;
 constexpr int kTdlDepthStrong = 4;
 constexpr int kPolicyDepthNormal = 1;
 constexpr int kPolicyDepthStrong = 2;
+constexpr int kHardExpertDepth = 3;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
 
@@ -332,16 +333,32 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     }
     direction = advisor->Suggest(job.board);
   } else {
-    const int depth =
-        (job.strength == "strong" || job.strength == "standard" || job.strength == "expert")
-            ? kPolicyDepthStrong
-            : kPolicyDepthNormal;
-    label = "policy-expectimax-" + std::to_string(depth);
-    auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error, "ai_error"};
+    int depth = (job.strength == "strong" || job.strength == "standard" || job.strength == "expert")
+                    ? kPolicyDepthStrong
+                    : kPolicyDepthNormal;
+    if (job.ruleset == core::RulesetId::kHardMixV1 && job.strength == "expert") {
+      depth = kHardExpertDepth;
     }
-    direction = advisor->Suggest(job.board);
+    // TDL's pretrained 4x6patt search also plays the stochastic easy/hard rulesets much
+    // stronger than the shallow first-party heuristic. Its chance model remains the upstream
+    // standard 0.9/0.1 approximation, so this is a deliberate cross-ruleset reuse; the
+    // first-party chance-aware PolicyExpectimax remains the fallback when weights are absent.
+    if (!weights_path.empty()) {
+      auto tdl = ai::Tdl2048Advisor::Create(weights_path, depth, &error);
+      if (tdl.has_value()) {
+        direction = tdl->Suggest(job.board);
+        label = "tdl2048+" + std::to_string(depth) + "p";
+      }
+    }
+    if (!direction.has_value()) {
+      error.clear();
+      label = "policy-expectimax-" + std::to_string(depth);
+      auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, depth, &error);
+      if (!advisor.has_value()) {
+        return {false, error, "ai_error"};
+      }
+      direction = advisor->Suggest(job.board);
+    }
   }
   if (!direction.has_value()) {
     return {false, "AI returned no direction", "ai_error"};

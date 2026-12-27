@@ -55,6 +55,7 @@ add_library(
     src/ai/board_evaluation.cpp
     src/ai/greedy_advisor.cpp
     src/ai/policy_expectimax_advisor.cpp
+    src/ai/strong_board_evaluation.cpp
     src/ai/tdl2048_advisor.cpp
 )
 target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -170,6 +171,7 @@ if(BUILD_TESTING AND AI2048_BUILD_DESKTOP_TOOLS)
     tests/ai/adversarial_test.cpp
     tests/ai/baseline_advisor_test.cpp
     tests/ai/policy_expectimax_advisor_test.cpp
+    tests/ai/strong_board_evaluation_test.cpp
     tests/bench/bench_test.cpp
   )
   target_link_libraries(

@@ -150,7 +150,8 @@ TEST(AdversarialSpawnerTest, GameUsesSpawnerAfterMovesAndUndoRestoresState) {
 TEST(AdversarialAdvisorTest, RejectsUnsupportedDepthAndSuggestsLegalDeterministicMoves) {
   std::string error;
   EXPECT_FALSE(AdversarialAdvisor::Create(0, &error).has_value());
-  EXPECT_FALSE(AdversarialAdvisor::Create(3, nullptr).has_value());
+  EXPECT_TRUE(AdversarialAdvisor::Create(3, nullptr).has_value());
+  EXPECT_FALSE(AdversarialAdvisor::Create(4, nullptr).has_value());
   auto first = AdversarialAdvisor::Create(1, &error);
   auto second = AdversarialAdvisor::Create(1, &error);
   ASSERT_TRUE(first.has_value());

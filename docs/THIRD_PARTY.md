@@ -53,7 +53,21 @@ related: ADR-001-technology-stack.md, REQUIREMENTS.md, IMPLEMENTATION_PLAN.md
 
 - Evil-2048 / c2048 / HardMode-2048 等：只作地狱模式/生成思路研究；未把其源码放入版本化项目。
 - 2048EndgameTablebase：GPL-3.0；只允许隔离缓存里的可选上限探针（REQ-008），不进入正式源码。
-- 旧仓库 `E:\DeepSeekProjects\AI-2048`：只读、不修改、不复制产品代码；不关联 remote。
+- 旧仓库 `E:\DeepSeekProjects\AI-2048`（本用户项目，`main@575797a`，MIT）：**只读**，不修改、不关联 remote。
+  用户明确纠正后，新项目 `web/` 重新采用旧仓库原版页面设计（`index.html`、`css/style.css`、
+  `renderer.js`、`input.js`、`sound.js`、`celebration.js`、`assets/sounds/drum33.wav`）和
+  同一图标 `ai2048.ico`；这些文件属于用户自己的设计，不是第三方依赖。新项目只改
+  `main.js`/`transport.js`/`config.js` 的状态/AI 接缝，并删除了旧 `game.js`/`rng.js` 的
+  JS 规则实现。旧文件与新文件 hash 对比见 `docs/TEST_PLAN.md` TEST-006。
+
+## Gradle Wrapper（仅构建）
+
+| 项 | 值 |
+|---|---|
+| 工具 | Gradle Wrapper 8.11.1（`android/gradlew*`、`gradle-wrapper.jar`） |
+| 生成方式 | 由本机 Gradle 8.11.1 `wrapper` task 生成 |
+| 许可 | Gradle / Gradle Wrapper 为 Apache-2.0（仅在构建期使用，不进入运行时逻辑） |
+| 备注 | Android Gradle Plugin 8.7.2、NDK 29、CMake、JDK 21 由本机 `D:\Codex Tools` 提供，未复制入 Git |
 
 ## 记录规则
 

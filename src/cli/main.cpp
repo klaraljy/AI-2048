@@ -77,7 +77,7 @@ void PrintUsage(std::ostream& out) {
   out << "      [--weights <4x6patt.w>] [--paired-baseline] [--paired-greedy]\n";
   out << "\n";
   out << "AI/ruleset: tdl & baseline -> std-v1; policy -> std-v1/easy-v1/hard-mix-v1;\n";
-  out << "            adversarial -> hell-v1. policy/adversarial --depth is 1 or 2 (default 1).\n";
+  out << "            adversarial -> hell-v1. policy/adversarial --depth is 1..3 (default 1).\n";
   out << "            --paired-baseline requires --ai tdl --ruleset std-v1\n";
   out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
   out << "            --paired-greedy adds a greedy heuristic arm for --ai adversarial hell-v1.\n";
@@ -153,10 +153,13 @@ void PrintUsage(std::ostream& out) {
   if (options.ai == "adversarial" && !options.depth_specified) {
     options.depth_ply = kDefaultAdversarialDepthPly;
   }
-  if (options.ai == "tdl" || options.ai == "baseline" || options.paired_baseline) {
+  if (options.ai == "baseline" || options.paired_baseline) {
     if (options.ruleset_id != core::RulesetId::kStdV1) {
       throw std::runtime_error("tdl/baseline/--paired-baseline require --ruleset std-v1");
     }
+  } else if (options.ai == "tdl") {
+    // Experimental cross-ruleset arm: TDL's standard expectimax chance does not model
+    // easy/hard/hell spawning, but its leaf strength is a useful baseline to measure.
   } else if (options.ai == "policy") {
     if (options.ruleset_id == core::RulesetId::kHellV1) {
       throw std::runtime_error("policy advisor is not for hell-v1; use --ai adversarial");
@@ -169,8 +172,8 @@ void PrintUsage(std::ostream& out) {
   if (options.depth_ply < kMinDepthPly || options.depth_ply > kMaxDepthPly) {
     throw std::runtime_error("depth must be in [1, 12]");
   }
-  if ((options.ai == "policy" || options.ai == "adversarial") && options.depth_ply > 2) {
-    throw std::runtime_error("policy/adversarial depth must be 1 or 2 player moves");
+  if ((options.ai == "policy" || options.ai == "adversarial") && options.depth_ply > 3) {
+    throw std::runtime_error("policy/adversarial depth must be in [1, 3] player moves");
   }
   if (options.threads == 0U || options.threads > kMaxThreads) {
     throw std::runtime_error("threads must be in [1, 64]");
@@ -264,7 +267,8 @@ int RunBench(const std::span<char*>& args) {
         {"tdl2048-4x6patt-expectimax",
          "TDL2048+ commit a99f620 4x6patt expectimax; depth=" + std::to_string(options.depth_ply) +
              "p; per-query cache refresh; high tiles rank-downgraded",
-         &*tdl_advisor, options.ruleset_id});
+         &*tdl_advisor, options.ruleset_id,
+         options.ruleset_id == core::RulesetId::kHellV1 ? &adversarial_spawner : nullptr});
   } else if (options.ai == "policy") {
     if (!policy_advisor.has_value()) {
       std::cerr << "policy advisor is not available\n";

@@ -30,7 +30,10 @@ AI 全部由 C++ `GameSession` 产生。页面里的 `game` 只是当前 snapsho
 ```
 
 打开 `http://127.0.0.1:47800/`。标准模式需要 `4x6patt.w`；缺权重时 host 返回
-`ai_unavailable`，页面显示错误，不会用 JS 重新算规则或偷偷降级。
+`ai_unavailable`，页面显示错误，不会用 JS 重新算规则。简单/困难在桌面有 TDL 权重时
+复用 TDL2048+ expectimax（标准概率模型，跨规则；困难最强档为 3-ply）；无权重时
+回退第一方 PolicyExpectimax（严格枚举当前 ruleset 生成权重）。地狱使用独立 AdversarialAdvisor
+minimax，生成规则仍使用冻结的第一方简单评估，AI 叶子使用另调的强评估。
 
 ## 状态接缝
 

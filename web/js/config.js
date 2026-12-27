@@ -2,7 +2,8 @@
 //
 // 旧 UI 的外观、动画、音效、下拉框和默认值保持不变；这里只把数据接到新 C++ AI：
 //   - 标准难度：TDL2048+（depth 为 TDL 搜索层数）
-//   - easy/hard：第一方 PolicyExpectimax（1/2 玩家步）
+//   - easy/hard：桌面有 TDL 权重时跨规则复用 TDL2048+ expectimax（简单 1/2 层，
+//     困难最强 3 层）；缺权重时回退第一方 PolicyExpectimax（简单 1/2，困难最强 3 玩家步）
 //   - hell：第一方 AdversarialAdvisor（1/2 玩家步）
 // 难度是规则的一部分，由 host 的 new_game 决定；这里只是界面选项。
 
@@ -11,19 +12,19 @@ export const STRENGTH = {
     label: '入门',
     depth: 2,
     strength: 'beginner',
-    note: '标准为 TDL2048+ 2-ply；简单/困难为 depth1；地狱为 depth1',
+    note: '标准为 TDL2048+ 2-ply；简单/困难为 TDL 1-ply（缺权重回退 depth1）；地狱为 depth1',
   },
   standard: {
     label: '中等',
     depth: 3,
     strength: 'standard',
-    note: '标准为 TDL2048+ 3-ply；简单/困难为 depth2；地狱为 depth2',
+    note: '标准为 TDL2048+ 3-ply；简单/困难为 TDL 2-ply（缺权重回退 depth2）；地狱为 depth2',
   },
   expert: {
     label: '最强',
     depth: 4,
     strength: 'expert',
-    note: '标准为 TDL2048+ 4-ply；简单/困难为 depth2；地狱为 depth2',
+    note: '标准为 TDL2048+ 4-ply；简单为 TDL 2-ply、困难为 TDL 3-ply（缺权重回退 depth2/3）；地狱为 depth2',
   },
 };
 

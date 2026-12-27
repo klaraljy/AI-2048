@@ -12,7 +12,7 @@ namespace ai2048::ai {
 
 // First-party chance-aware advisor for the stochastic rulesets. Every chance node enumerates
 // core::ComputeSpawnWeights for the active ruleset; it never assumes TDL's standard 0.9/0.1
-// distribution. Depth is the number of player moves looked ahead (1 or 2).
+// distribution. Depth is the number of player moves looked ahead (1..3).
 class PolicyExpectimaxAdvisor final : public MoveAdvisor {
  public:
   [[nodiscard]] static std::optional<PolicyExpectimaxAdvisor> Create(core::RulesetId ruleset,

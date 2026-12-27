@@ -1,0 +1,136 @@
+---
+id: AI2048-2-AI-TUNING
+version: 0.1.0
+status: Active — S4 tuning record (user-directed)
+owner: klaraljy
+stage: S4
+last_verified: 2026-12-27
+related: docs/WEB_UI.md, docs/TEST_PLAN.md, docs/IMPLEMENTATION_PLAN.md
+---
+
+# S4 AI 调优记录（2026-12-27，用户反馈后）
+
+## 触发与阅读
+
+用户实机反馈：标准模式能到 30 万分以上，但 hard 约 1 万分、hell 约 3 千分，“没有
+2048 的走子思路”。先只读检查了：
+
+- 标准主线：`Tdl2048Advisor → tdl2048_bridge → 上游 4x6patt expectimax`；标准模式的
+  强度来自预训练 pattern 叶子 + 上游搜索。
+- `PolicyExpectimaxAdvisor`：chance 节点真实枚举 `ComputeSpawnWeights`，但叶子
+  `EvaluateBoard` 只有空位 ×120、指数和 ×15、平滑差 ×8、角 +30；无单调性/snake/
+  merge 结构，深度只到 2；hard d2 初版均分 8,603.32、easy d2 10,593。
+- `AdversarialAdvisor`：同一简化叶子、只到 depth2；hell d2 初版均分 2,164.2。
+- `AdversarialSpawner`：生成规则同样调用 `EvaluateBoard`（旧简化公式）。
+- 旧项目 `engine/src/ai/evaluate.{h,cpp}` 的调参记录（monotonicity 600、merge 750、
+  snake 15、四角自动模板、empty_late 等）作为第一方评估的特征参考；旧权重只作起点，
+  不直接假定适用于新 hard/hell 规则。
+- 公开经验：nneonneo 的 expectimax + 空格/角边奖励；JSTAGE 的评估函数与搜索对比；
+  Evil-2048 的玩家/恶作剧生成器共用启发式并以 minimax 选择恶意落点。仅作算法参考，
+  未复制它们的产品代码。
+
+## 发现与采用的路线
+
+标准主线不修改。hard/easy 的原始 chance 枚举是正确的，但浅层手工叶子不足以支撑
+H2/4 方块的分布；先做了强第一方评估，再测了 TDL 的预训练 pattern 搜索。
+
+### 1. 强第一方评估（保留为回退与 hell 专用）
+
+新增 `src/ai/strong_board_evaluation.{h,cpp}`，把旧的简化 `EvaluateBoard` **保留**
+（baseline、greedy、hell 生成规则的冻结评估）。新评估含：空格/残局空位、按指数加权
+的单调性、log 平滑度、相邻等值对、四角自动锚定的实际牌值 snake、角控制。
+两个 profile 独立调参：
+
+- `kStochasticWeights`：monotonicity 1200、snake 25、merge 750、empty 400/late 700、
+  corner 2200、corner_control 100。
+- `kAdversarialWeights`：monotonicity 1200、snake 15、merge 750（其余同上）；
+  `AdversarialAdvisor` 还加入即时合并得分 `move.score_gained`。
+
+20 局坐标扫描（固定 seeds-v1-100 前 20；不是最终验收）：
+
+| 候选 | hard d2 均分 | hell d2 均分 |
+|---|---:|---:|
+| mono 600、snake 15 / merge 750（起点） | 20,384 | 6,938 |
+| mono 900 | 24,728.8 | 8,678 |
+| mono 1200 | 25,397.8 | 11,005.2 |
+| mono 1800 | 23,230.2 | 7,727.4 |
+| mono 1200 + snake 25 | 27,941.6 | 6,911.8 |
+| mono 1200 + merge 1100（snake 15） | 26,090 | 4,725.4 |
+
+结论：hard/easy 与 hell 的最佳权重不同，因此拆成两个 profile；不把 hell 的权重变化
+写回 `AdversarialSpawner`，否则会改变 hell 出块规则。
+
+第一方强评估 100 局（d2）：hard 25,540.96、easy 47,547.08、hell（无 score term）
+10,962.4，报告 `evidence/tuned1-{hard,easy,hell}-d2-100.json`。加入即时合并得分后，
+hell 用最终 profile 的 100 局为 **11,656.88**（中位 16,192、p10 6,428、p90 16,196、
+max 2048、2048 到达率 1%、平均 638.82 步、每步均值 186.26µs / p95 470µs），报告
+`evidence/tuned2-hell-d2-100.json`。
+
+### 2. TDL 预训练 expectimax 跨规则复用到 hard/easy（最终桌面主路线）
+
+用户明确允许各模式采用不同算法、融合调优。把已有 TDL2048+ 4x6patt 搜索直接放到
+easy/hard 的棋盘与生成规则上测（不修改上游代码）得到：
+
+| 规则（TDL 2p） | 100 局均分 | 中位 | p10 / p90 | 最大块 | 2048 到达率 | 更高级到达率 | 平均步数 | 每步均值 / p95 | 峰值工作集 |
+|---|---:|---:|---|---:|---:|---|---:|---|---:|
+| hard-mix-v1 | **134,710** | 130,692 | 39,623.6 / 224,710 | 16,384 | 98% | 4096 89%、8192 68%、16384 13% | 5,165.37 | 26.18µs / 53µs | 328.75 MiB |
+| easy-v1 | **449,014.72** | 469,878 | 343,106 / 574,946 | 32,768 | 100% | 4096 100%、8192 100%、16384 97%、32768 51% | 16,790.8 | 27.72µs / 54µs | 337.71 MiB |
+
+报告：`evidence/tune-tdl-hard-d2-100.json`、`evidence/tune-tdl-easy-d2-100.json`。
+TDL depth1（20 局）也强：hard 74,308、easy 351,628；所以 UI 的入门/中等档
+（beginner/normal）仍可映射 TDL 1-ply。
+
+**必须如实标注的取舍**：TDL 的 chance 模型是上游标准的 0.9/0.1 均匀分布，**不等于**
+easy-v1 的 5% 出 4 或 hard-v1 的 H2 位置权重。这是用户指示下的跨分布复用/不同算法
+组合，不是“使用真实 hard chance 的 PolicyExpectimax”。桌面 `GameSession` 在
+hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含当前 Android）回退
+第一方强 PolicyExpectimax（`policy-expectimax-1/2`，严格枚举真实生成权重）。
+标准模式原有路由不变。
+
+**hard 深度 3**：hard TDL 3-ply 全部 100 局均分 **194,382.08**（中位 170,906、p10
+75,688.4、p90 324,953.6、max 16384；2048/4096/8192/16384 到达率
+100%/96%/86%/35%；平均 7,192 步；每步均值 477.5µs / p95 1,149µs / p99 1,730µs；
+峰值约 330.3 MiB），报告 `evidence/tdl-hard-d3-100.json`。20 局对照 2-ply 为
+188,830 vs 121,488；easy 3-ply 在前 5 个 seed 还略低于 2-ply（392,344 vs 410,212）
+且慢约 20 倍，所以只给 hard 的「最强」档使用 3-ply，easy 保持 2-ply，标准模式路由
+完全不动。hard 最强档 3-ply 的 p95 约 1.15ms，仍远低于交互阻塞阈值。
+
+### 3. hell：保留独立 minimax，不用 TDL
+
+- 实测 TDL 2p 在 hell-v1 20 局仅 2,511.8 分、max 256，明显差于第一方 minimax；
+  因此不让 TDL 作为 hell 主路线。
+- 调整 `AdversarialAdvisor` 使用 `EvaluateAdversarialBoard` + 即时合并得分，
+  depth1/2（UI beginner/normal 用 1，standard/strong/expert 用 2）。加入 score term 后
+  20 局 12,002.2；最终 100 局 **11,656.88**（`tuned2-hell-d2-100.json`），较原版
+  2,164.2 提高约 5.4 倍；最高块 2048，2048 到达率 1%。
+- 尝试过把对手节点当成实际 `AdversarialSpawner` 的确定性选择（预测实际落点）：
+  20 局仅 8,624.6，低于 minimax 的 12,002.2，已撤销该原型，不放入产品。
+- 尝试过 depth3：同 5 个 seed 下 hard 34,509.6 vs depth2 32,068.8、easy 57,385.6
+  vs 37,844、hell 6,130.4 vs depth2 13,557.6；且每步延迟高数十倍，因此不设为默认。
+  CLI/Advisor 仍支持 1..3 供后续实验；桌面 UI 映射仍只用 1/2。
+- hell 生成规则未改：`AdversarialSpawner` 仍用冻结的 `EvaluateBoard`；改变的只是
+  `AdversarialAdvisor` 的叶子和即时得分。用户在 2026-12-27 明确允许不同算法/权重
+  混合，不再把“两者必须共用同一个 Evaluate”作为本轮硬约束；S5 文档需记录这一
+  与 S3 原措辞的差异，供用户确认。
+
+## 失败/已撤销的候选
+
+- `PolicyExpectimax` 叶子直接换成 TDL pattern（`method::common` 以及正确 specialized
+  `4x6patt` 估算器都试过）：hard 20 局约 3.5k–4.6k，明显差于强第一方叶；已撤销
+  该桥接入口和 CLI `--leaf`。
+- TDL 标准搜索用于 hell：2.5k；不改用。
+- 预测实际 hell spawner 的贪心确定性模型：8.6k；比 best-case minimax 差，已撤销。
+- depth3：hard/easy 少量 seed 有小幅/中等提升但代价高，hell 反而退步；不默认启用。
+- merge 1100/1000、snake 35 等单点扫描：hard 或 hell 至少一侧回退，未采用。
+
+## 当前生产路由（桌面）
+
+| 难度 | UI 强度 -> 引擎 | 权重备注 |
+|---|---|---|
+| normal（标准） | TDL 2/3/4p（原有） | 必需 `4x6patt.w`；缺权重 `ai_unavailable` |
+| easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；回退 Policy depth1/2 | 有 `4x6patt.w` 用 TDL；缺权重用强第一方 Policy（真实 chance） |
+| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；回退 Policy depth1/2/3 | 同上；最强档才用 3p，p95 约 1.15ms |
+| hell | Adversarial depth1（入门/普通）/ depth2（中等/强/最强） | 不需权重；生成规则不变；强评估 + 得分项 |
+
+本文件记录的是本轮调优，**不自行批准 S5**；最终 100 局报告、KIT 日志与用户试玩确认
+在后续提交/文档补齐。已同步更新旧 UI 的规则说明文本（不改布局/动画/音效）。

@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <limits>
 
-#include "ai/board_evaluation.h"
+#include "ai/strong_board_evaluation.h"
 #include "core/rules.h"
 #include "core/spawn_policy.h"
 
@@ -13,7 +13,7 @@ namespace ai2048::ai {
 namespace {
 
 constexpr int kMinDepthPly = 1;
-constexpr int kMaxDepthPly = 2;
+constexpr int kMaxDepthPly = 3;
 constexpr double kTerminalValue = -1.0e30;
 constexpr std::array<core::Direction, 4> kDirections = {
     core::Direction::kUp,
@@ -34,7 +34,7 @@ constexpr std::uint8_t kFourExponent = 2U;
     if (remaining_player_moves > 0) {
       return BestPlayerValue(board, remaining_player_moves, ruleset);
     }
-    return EvaluateBoard(board);
+    return EvaluateStrongBoard(board);
   }
   const double p4 = static_cast<double>(weights.value_four_weight) /
                     static_cast<double>(weights.value_total_weight);
@@ -51,10 +51,10 @@ constexpr std::uint8_t kFourExponent = 2U;
     with_four[index] = kFourExponent;
     const double two_value = remaining_player_moves > 1
                                  ? BestPlayerValue(with_two, remaining_player_moves - 1, ruleset)
-                                 : EvaluateBoard(with_two);
+                                 : EvaluateStrongBoard(with_two);
     const double four_value = remaining_player_moves > 1
                                   ? BestPlayerValue(with_four, remaining_player_moves - 1, ruleset)
-                                  : EvaluateBoard(with_four);
+                                  : EvaluateStrongBoard(with_four);
     expected += probability * ((1.0 - p4) * two_value + p4 * four_value);
   }
   return expected;
@@ -68,7 +68,8 @@ constexpr std::uint8_t kFourExponent = 2U;
     if (!move.moved) {
       continue;
     }
-    const double value = ExpectedAfterSpawnValue(move.board, remaining_player_moves, ruleset);
+    const double value = static_cast<double>(move.score_gained) +
+                         ExpectedAfterSpawnValue(move.board, remaining_player_moves, ruleset);
     if (value > best) {
       best = value;
     }
@@ -89,7 +90,7 @@ std::optional<PolicyExpectimaxAdvisor> PolicyExpectimaxAdvisor::Create(core::Rul
   }
   if (depth_ply < kMinDepthPly || depth_ply > kMaxDepthPly) {
     if (error != nullptr) {
-      *error = "PolicyExpectimaxAdvisor depth must be 1 or 2 player moves";
+      *error = "PolicyExpectimaxAdvisor depth must be in [1, 3] player moves";
     }
     return std::nullopt;
   }
@@ -104,7 +105,8 @@ std::optional<core::Direction> PolicyExpectimaxAdvisor::Suggest(const core::Boar
     if (!move.moved) {
       continue;
     }
-    const double value = ExpectedAfterSpawnValue(move.board, depth_ply_, ruleset_);
+    const double value = static_cast<double>(move.score_gained) +
+                         ExpectedAfterSpawnValue(move.board, depth_ply_, ruleset_);
     if (!best_direction.has_value() || value > best_value) {
       best_value = value;
       best_direction = direction;
