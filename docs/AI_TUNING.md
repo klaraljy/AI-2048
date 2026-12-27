@@ -64,7 +64,7 @@ H2/4 方块的分布；先做了强第一方评估，再测了 TDL 的预训练 
 10,962.4，报告 `evidence/tuned1-{hard,easy,hell}-d2-100.json`。加入即时合并得分后，
 hell 用最终 profile 的 100 局为 **11,656.88**（中位 16,192、p10 6,428、p90 16,196、
 max 2048、2048 到达率 1%、平均 638.82 步、每步均值 186.26µs / p95 470µs），报告
-`evidence/tuned2-hell-d2-100.json`。
+`evidence/hell-adversarial-tuned-d2-100-final.json`（commit 141a17f）。
 
 ### 2. TDL 预训练 expectimax 跨规则复用到 hard/easy（最终桌面主路线）
 
@@ -87,13 +87,17 @@ hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含
 第一方强 PolicyExpectimax（`policy-expectimax-1/2`，严格枚举真实生成权重）。
 标准模式原有路由不变。
 
-**hard 深度 3**：hard TDL 3-ply 全部 100 局均分 **194,382.08**（中位 170,906、p10
+**hard 深度 3**：hard TDL 3-ply 全部 100 局（clean commit 141a17f）均分 **194,382.08**（中位 170,906、p10
 75,688.4、p90 324,953.6、max 16384；2048/4096/8192/16384 到达率
-100%/96%/86%/35%；平均 7,192 步；每步均值 477.5µs / p95 1,149µs / p99 1,730µs；
-峰值约 330.3 MiB），报告 `evidence/tdl-hard-d3-100.json`。20 局对照 2-ply 为
+100%/96%/86%/35%；平均 7,192 步；每步均值 376.8µs / p95 888µs / p99 1,240µs；
+峰值约 330.3 MiB），报告 `evidence/tdl-hard-d3-100-final.json`。20 局对照 2-ply 为
 188,830 vs 121,488；easy 3-ply 在前 5 个 seed 还略低于 2-ply（392,344 vs 410,212）
 且慢约 20 倍，所以只给 hard 的「最强」档使用 3-ply，easy 保持 2-ply，标准模式路由
-完全不动。hard 最强档 3-ply 的 p95 约 1.15ms，仍远低于交互阻塞阈值。
+完全不动。hard 最强档 3-ply 的最终 p95 0.888ms，仍远低于交互阻塞阈值。
+
+最终 clean report：easy 2-ply `tdl-easy-d2-100-final.json` 均分 449,015、p95 30µs；
+hell `hell-adversarial-tuned-d2-100-final.json` 均分 11,656.9、p95 433µs（均在 commit
+141a17f，见 `evidence/`）。
 
 ### 3. hell：保留独立 minimax，不用 TDL
 
@@ -101,7 +105,7 @@ hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含
   因此不让 TDL 作为 hell 主路线。
 - 调整 `AdversarialAdvisor` 使用 `EvaluateAdversarialBoard` + 即时合并得分，
   depth1/2（UI beginner/normal 用 1，standard/strong/expert 用 2）。加入 score term 后
-  20 局 12,002.2；最终 100 局 **11,656.88**（`tuned2-hell-d2-100.json`），较原版
+  20 局 12,002.2；最终 100 局 **11,656.88**（`hell-adversarial-tuned-d2-100-final.json`），较原版
   2,164.2 提高约 5.4 倍；最高块 2048，2048 到达率 1%。
 - 尝试过把对手节点当成实际 `AdversarialSpawner` 的确定性选择（预测实际落点）：
   20 局仅 8,624.6，低于 minimax 的 12,002.2，已撤销该原型，不放入产品。
@@ -129,7 +133,7 @@ hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含
 |---|---|---|
 | normal（标准） | TDL 2/3/4p（原有） | 必需 `4x6patt.w`；缺权重 `ai_unavailable` |
 | easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；回退 Policy depth1/2 | 有 `4x6patt.w` 用 TDL；缺权重用强第一方 Policy（真实 chance） |
-| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；回退 Policy depth1/2/3 | 同上；最强档才用 3p，p95 约 1.15ms |
+| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；回退 Policy depth1/2/3 | 同上；最强档才用 3p，p95 约 0.89ms |
 | hell | Adversarial depth1（入门/普通）/ depth2（中等/强/最强） | 不需权重；生成规则不变；强评估 + 得分项 |
 
 本文件记录的是本轮调优，**不自行批准 S5**；最终 100 局报告、KIT 日志与用户试玩确认
