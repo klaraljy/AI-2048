@@ -358,7 +358,11 @@ select {
   appearance: none;
   text-align: center;
   text-align-last: center;
-  /* The custom menu below replaces the platform popup (which ignored option styles). */
+}
+
+/* 渐进增强：只有自定义菜单完整初始化后才禁用原生 select。
+   脚本加载失败或被旧缓存混合时，原生 select 仍然可以点开，避免整个控件失效。 */
+.ctl[data-menu-ready='1'] > select {
   pointer-events: none;
 }
 

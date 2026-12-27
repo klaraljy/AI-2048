@@ -9,13 +9,13 @@
     },
     {
       "path": "css/style.css",
-      "sha256": "612893df68c51c11a5194ef7619b813f0d73493d96ce6651228282b4ab5e4695",
-      "bytes": 39331
+      "sha256": "4ec2ef5f19dbf218c49b0f0f947fc10156821dafb029e0326ba32a7a346d99db",
+      "bytes": 39479
     },
     {
       "path": "index.html",
-      "sha256": "52ece8797adeafcbc94c9b8735449287c0d3df8f3719f251995442fa652dd15a",
-      "bytes": 10663
+      "sha256": "3434a20968eb0297328386d54fe7b0314cb7c494b2392c8d295c69f2e62e9f02",
+      "bytes": 10564
     },
     {
       "path": "js/celebration.js",
@@ -29,13 +29,13 @@
     },
     {
       "path": "js/input.js",
-      "sha256": "5fda1385e33f72216fc290ef79a7bb3bbcf1f91898d82c5fa263e2f15865cfbd",
-      "bytes": 9569
+      "sha256": "9199a758d810685e8932c9b3198c9c1b04c5de28b83207eee8ac5f8acd7b800b",
+      "bytes": 10380
     },
     {
       "path": "js/main.js",
-      "sha256": "4c75e693cd8d947e9adfa556a032de2a2a81775ae5a50181688e51e95a580579",
-      "bytes": 45272
+      "sha256": "c3e1e075db08a67909df50a6525c8b6b279696ace1f9c2cf6b3205f0a0ed9e2b",
+      "bytes": 45947
     },
     {
       "path": "js/renderer.js",

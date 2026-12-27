@@ -78,13 +78,16 @@ function closeSelectMenus(except) {
 function setupSelectMenu(select) {
   const control = select ? select.closest('.ctl') : null;
   if (!control || control.dataset.menuReady === '1') return;
-  control.dataset.menuReady = '1';
   const menu = document.createElement('div');
   menu.className = 'ctl-menu';
   menu.id = `${select.id}-menu`;
   menu.hidden = true;
   menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-label', select.getAttribute('aria-label') || '选项');
+  if (!control.hasAttribute('aria-label')) {
+    control.setAttribute('aria-label', select.getAttribute('aria-label') || '选项');
+  }
+  control.setAttribute('aria-controls', menu.id);
   control.appendChild(menu);
   let buttons = [];
 
@@ -112,6 +115,8 @@ function setupSelectMenu(select) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'ctl-option';
+      button.id = `${menu.id}-option-${index}`;
+      button.tabIndex = -1;
       button.setAttribute('role', 'option');
       button.setAttribute('aria-selected', String(index === select.selectedIndex));
       button.textContent = option.textContent;
@@ -182,9 +187,14 @@ function setupSelectMenu(select) {
       choose(buttons.indexOf(document.activeElement));
     } else if (event.key === 'Tab') {
       close();
+      control.focus({ preventScroll: true });
     }
   });
   selectMenus.push({ control, close });
+  // Set last: if any initialization above throws, the native select stays clickable.
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  control.dataset.menuReady = '1';
 }
 
 document.addEventListener(
@@ -1023,9 +1033,14 @@ async function boot() {
   // 默认强度与难度都取最高档（用户要求：默认最难 + 最强）
   fillSelect(el.strength, strengthOptions(), DEFAULT_STRENGTH);
   fillSelect(el.speed, speedOptions(), 'medium');
-  setupSelectMenu(el.difficulty);
-  setupSelectMenu(el.strength);
-  setupSelectMenu(el.speed);
+  for (const select of [el.difficulty, el.strength, el.speed]) {
+    try {
+      setupSelectMenu(select);
+    } catch (error) {
+      // One broken custom menu must not take down boot or the native select fallback.
+      console.error('custom select setup failed; keeping native select', error);
+    }
+  }
 
   const requestTimeout = requestTimeoutMs(currentStrength());
   let result;

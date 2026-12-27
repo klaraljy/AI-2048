@@ -53,8 +53,13 @@ const SWIPE_THRESHOLD = 12;
  *
  * 用户 2026-09-13 要求"所有位置都能够触发方块的移动"，
  * 但按钮和下拉框必须排除 —— 否则点「重来」会变成走子。
+ *
+ * 下拉必须排除**整个外层 .ctl**，不能只排里面的原生 select：自定义菜单会把
+ * select 设为 pointer-events:none，pointerdown 的目标因此变成 .ctl；若这里不排除，
+ * documentElement 的 pointer capture 会把 pointerup/click 重定向走，桌面鼠标完全点不开菜单。
  */
-const SWIPE_EXCLUDED = 'button, select, input, textarea, a, .modal, .overlay';
+const SWIPE_EXCLUDED =
+  'button, select, input, textarea, a, .modal, .overlay, .ctl, .ctl-menu, [role="button"], [role="listbox"]';
 
 /** 事件是否发生在不该接管滑动的元素上（点下去时判断一次即可）。 */
 function isExcludedTarget(target) {
@@ -127,6 +132,16 @@ export class Input {
       // 输入框里打字时不要吃按键
       const target = event.target;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) return;
+      // 自定义下拉有自己的一组键盘操作（方向键/Enter/Space/Escape）；它的按键
+      // 不能再被全局游戏输入当成走子、重开或空格 AI 单步。
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('.ctl, .ctl-menu, [role="button"], [role="listbox"], [role="option"]')
+      ) {
+        return;
+      }
+      if (event.defaultPrevented) return;
 
       this._fireUnlock();
 
