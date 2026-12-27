@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-ai-tuning5.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-hell-d6.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth5 100 局 82,486.84**（2048/4096/8192=100/70/36%）；hard 4p 仅单 seed 探针 272,492。详见 `docs/AI_TUNING.md`。生成规则未改；Android 暂停 |
+| AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth6 100 局 103,394.44**（p10 59,884.8、max8192、2048/4096=100/100%），排除 d5 的 30% 低分簇；标准=exact5/最强=exact6。详见 `docs/AI_TUNING.md`。生成规则未改；Android 暂停 |
 | 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建 + M8 S5 文档候选 + 桌面 AI 调优已落盘**；56 CTest + Chrome CDP E2E + debug APK；Android 设备运行/JNI 对拍、用户 S5 确认与 M9 交付待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
