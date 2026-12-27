@@ -169,6 +169,12 @@ Adversarial minimax d1，`standard` 用 exact d4，`strong/expert` 用 exact d5�
 继续扫阈值，未接入生产路由。hard 仍保持 TDL 3p（100 局 194,382.08），4p 仍仅有
 单 seed 探针，尚未达到 250k 目标。
 
+**TDL 缓存大小探针（失败并回退）**：上游默认转置缓存仅 1 个 block。试过在
+`LoadWeights` 后设 128 MiB / 16 MiB 表并在每次 `PickMove` 前清空：
+seed 0 的 d4 均变为 282,088（基准缓存 1 为 272,492），16 MiB 时单局 64s（仍约
+1.8 小时/100 局），128 MiB 时 220s；更糟的是 16 MiB 下 d3 20 局超过 300s（未设缓存
+时约 55s），因为每步清空大表成本过高。已把该改动回退，bridge 保持原样；不采用。
+
 ## 失败/已撤销的候选
 
 - `PolicyExpectimax` 叶子直接换成 TDL pattern（`method::common` 以及正确 specialized
