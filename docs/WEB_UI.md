@@ -177,6 +177,39 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
   format/tidy、4 个负例全部被拒、Android 资源同步一致，退出码 0；日志
   `evidence/kit-check-dropdown-fix.log`。
 
+### 前端工程化升级（2026-12-27，caae4bf）
+
+按用户要求把旧前端纳入工程化护栏，**不重写框架、不改视觉、不改 C++**：
+
+- **模块边界**：自定义下拉整体从 `main.js` 抽到 `web/js/select-menu.js`，main.js
+  从 1082 行降到约 949 行；`setupSelectMenu` / `installSelectMenuDismiss` 与纯函数
+  `nextOptionIndex` 有明确导出。`input.js` 导出 `isSwipeExcludedTarget` /
+  `isKeyboardExcludedTarget`，把 pointer capture 和键盘排除判断集中到可测试函数。
+  纯辅助函数没有浏览器依赖，可在 Node 里直接测。
+- **恢复旧仓的可复用测试**：从只读旧仓 `E:\DeepSeekProjects\AI-2048\tests` 取回并
+  适配 `dom-stub.mjs`、`input.test.mjs`、`main-structure.test.mjs`（同一用户 MIT
+  项目的测试，不复制旧 `game.js` / `rng.js` 规则）。旧测试的输入锁、滑动、键位、
+  DOM id 一致性、overlay 唯一写入、按钮 SVG 防覆盖、注释符配对等断言继续生效；
+  另新增 `frontend-boundaries.test.mjs` 覆盖下拉焦点边界、滑动/键盘排除集合和
+  点外关闭安装器。
+- **前端进入 KIT**：新增 `scripts/web-check.ps1`，由 `scripts/kit-check.ps1` 调用：
+  Node 24.13.0 版本检查 → 8 个浏览器 JS 的 `node --check` → 故意写坏的
+  `tests/kit/negative/bad_syntax.js` 必须被拒 → `tests/*.test.mjs` 全部通过。
+  不再只靠 Android 资源同步“顺带”覆盖前端；当前 3 个 Node 测试文件都纳入 KIT。
+- **功能回归**：拆分模块后重新跑真实 Chrome 鼠标/键盘/原生回退与输入层走子/AI
+  按钮回归（日志 `evidence/web-upgrade-dropdown-mouse.log`、
+  `web-upgrade-input-regression.log`、`web-upgrade-ui-fix.log`），以及 Android
+  覆盖安装后真实触摸三个下拉、WebView 鼠标指针、大分数/静音回归（日志
+  `evidence/android-dropdown-touch-web-upgrade.log`、
+  `android-dropdown-mouse-web-upgrade.log`、`android-ui-check-web-upgrade.log`）。
+- **最终 KIT**（commit `caae4bf`）：Debug/Release 构建、两套 59/59 CTest、68 个首方
+  C++ 文件 format/tidy、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、
+  3 个 Web 测试文件、Android 资产同步（12 个文件）全部通过；日志
+  `evidence/kit-check-web-upgrade.log`。
+- **本轮不做**：不迁移到 React/Vue/TypeScript，不重写 `main.js` 状态机，不改
+  `style.css` 的视觉规则，不引入 ESLint/Prettier 的大规模格式化 diff。当前前端
+  门禁是零依赖的语法检查 + Node 测试；样式/浏览器行为仍由 Chrome CDP 证据把关。
+
 ## 已知边界
 
 - 刷新网页会开新局；最高分和设置沿用旧 UI 行为（最高分按 ruleset 新 key 保存）。

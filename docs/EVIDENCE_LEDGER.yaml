@@ -320,3 +320,47 @@ entries:
     evidence_level: E3
     commit: 2f7db56
     timestamp: "2026-12-27T17:56:00+08:00"
+  - id: EVID-030
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-027
+    command: '& ''.\scripts\kit-check.ps1'' -Config both (includes scripts/web-check.ps1): 68 C++ files format/tidy, 59/59 CTest per config, 4 C++/CTest negatives, 8 browser JS syntax checks, bad_syntax.js rejected, 3 frontend test files, Android assets 12 files (log: evidence/kit-check-web-upgrade.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: caae4bf
+    timestamp: "2026-12-27T18:15:52+08:00"
+  - id: EVID-031
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-028
+    command: 'Post-refactor Chrome CDP: real mouse opens/selects all three dropdowns, keyboard path and no-JS native fallback, board drag/keyboard/AI-next input regression, mute toggle and mobile large-score fit (logs: web-upgrade-dropdown-mouse.log, web-upgrade-input-regression.log, web-upgrade-ui-fix.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: caae4bf
+    timestamp: "2026-12-27T18:08:47+08:00"
+  - id: EVID-032
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-028
+    command: 'Post-refactor Android API 35 emulator: upgrade-install, real-touch all three dropdowns, WebView mouse pointer, large-score fit and mute regression (logs: android-dropdown-touch-web-upgrade.log, android-dropdown-mouse-web-upgrade.log, android-ui-check-web-upgrade.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: caae4bf
+    timestamp: "2026-12-27T18:17:58+08:00"
+  - id: EVID-033
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/android-build.ps1 + apksigner verify; final debug APK 2,169,375 B, SHA256 301c46c6c52a60ff019516731d89663468d92134eca325d4e2e816dae433d6da, evidence/AI-2048-2-frontend-upgrade-debug.apk; 12 web assets, v2 debug signature'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: caae4bf
+    timestamp: "2026-12-27T18:18:00+08:00"

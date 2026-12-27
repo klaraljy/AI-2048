@@ -103,7 +103,7 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   `HardHybridAdvisor` / `TdlAdaptiveAdvisor` 报未使用字段/常量。只给
   `config_`、`kDirections` 加 `[[maybe_unused]]`，不改变生产 AI 路由或行为。
 
-### 下拉点击修复后的最终构建（2f7db56）
+### 下拉点击修复构建（2f7db56，历史）
 
 - `sync-web-assets.ps1` 同步更新后的 11 个 web 资产；`android-build.ps1` 再次
   **BUILD SUCCESSFUL**（Gradle 8.11.1 / AGP 8.7.2，offline debug）。本轮只改共用
@@ -114,6 +114,17 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   `evidence/AI-2048-2-ui-fix-debug.apk` 与更早的 APK 备份均保留）。
 - `apksigner verify --verbose --print-certs`：**Verifies**，v2 debug 签名
   （`CN=Android Debug`）；包名、版本、ABI 与首轮一致。
+
+### 前端工程化升级后的最终构建（caae4bf）
+
+- `sync-web-assets.ps1` 同步 **12 个** web 资产（新增 `js/select-menu.js`）；
+  `android-build.ps1` **BUILD SUCCESSFUL**（Gradle 8.11.1 / AGP 8.7.2，offline
+  debug）。本轮 Android 原生 Java/C++/JNI 未改，只更新同步后的 Web 资源。
+- 最终 APK：`android/app/build/outputs/apk/debug/app-debug.apk`，**2,169,375 B**，
+  SHA-256 `301c46c6c52a60ff019516731d89663468d92134eca325d4e2e816dae433d6da`；
+  备份到 `evidence/AI-2048-2-frontend-upgrade-debug.apk`（更早的 APK 备份保留）。
+- `apksigner verify --verbose --print-certs`：**Verifies**，v2 debug 签名
+  （`CN=Android Debug`）；包名/版本/ABI 不变。
 
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
@@ -167,6 +178,20 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 - 覆盖安装后复跑大分数/静音：412 CSS px 视口下 `526044` / `1260444` 仍 24px 无裁切；
   真实触摸音量按钮 `aria-pressed` false→true→false。日志
   `evidence/android-ui-check-dropdown-fix.log`。
+
+### 前端工程化升级后的补充回归（caae4bf）
+
+- `adb install -r` 覆盖安装 2f7db56 APK，冷启动后加载到拆分后的前端：三个控件均
+  `data-menu-ready=1`，有 `aria-label` / `aria-controls`。真实 `adb shell input tap`
+  逐项打开难度/强度/速度并选择/恢复，菜单展开期间 tile 数保持 2；难度选“地狱”
+  写回并开始新局。WebView DevTools 鼠标指针 press/release 同样能开合、点外关闭。
+  日志 `evidence/android-dropdown-touch-web-upgrade.log`、
+  `android-dropdown-mouse-web-upgrade.log`。
+- 大分数与静音复跑：412 CSS px 下 `526044` / `1260444` 均 24px、无裁切；真实触摸
+  静音按钮 `aria-pressed` false→true→false。日志
+  `evidence/android-ui-check-web-upgrade.log`。
+- Android 端仍只有 API 35 x86_64 模拟器证据，无真机；无窗口 `-no-audio` 仍无法
+  验证可听声音。上述限制与 2f7db56 阶段相同。
 
 ## 未完成/未验证（如实）
 
