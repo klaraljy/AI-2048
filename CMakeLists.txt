@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.31.6)
 
 project(ai2048 VERSION 0.1.0 LANGUAGES CXX)
 
+option(AI2048_BUILD_DESKTOP_TOOLS "Build Windows bench/CLI/host tools and tests" ON)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -35,12 +37,14 @@ add_library(
 target_include_directories(ai2048_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_core PUBLIC ai2048_compile_options)
 
-add_library(ai2048_tdl2048_bridge STATIC src/ai/tdl2048_upstream_bridge.cpp)
-target_include_directories(ai2048_tdl2048_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(ai2048_tdl2048_bridge PRIVATE Threads::Threads)
-target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
-# Upstream is research code (MIT, vendored unmodified); do not force our first-party flags on it.
-target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
+if(NOT ANDROID)
+  add_library(ai2048_tdl2048_bridge STATIC src/ai/tdl2048_upstream_bridge.cpp)
+  target_include_directories(ai2048_tdl2048_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(ai2048_tdl2048_bridge PRIVATE Threads::Threads)
+  target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
+  # Upstream is research code (MIT, vendored unmodified); do not force our first-party flags on it.
+  target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
+endif()
 
 add_library(
   ai2048_ai
@@ -54,69 +58,77 @@ add_library(
     src/ai/tdl2048_advisor.cpp
 )
 target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(
-  ai2048_ai
-  PUBLIC ai2048_core ai2048_tdl2048_bridge ai2048_compile_options
-)
+target_link_libraries(ai2048_ai PUBLIC ai2048_core ai2048_compile_options)
+if(NOT ANDROID)
+  target_link_libraries(ai2048_ai PUBLIC ai2048_tdl2048_bridge)
+endif()
 
-add_library(
-  ai2048_bench
-  STATIC
-    src/bench/benchmark.cpp
-    src/bench/platform_windows.cpp
-    src/bench/report.cpp
-    src/bench/seeds.cpp
-)
-target_include_directories(ai2048_bench PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(ai2048_bench PUBLIC ai2048_core ai2048_ai ai2048_compile_options)
-if(WIN32)
-  target_link_libraries(ai2048_bench PRIVATE bcrypt psapi)
+if(AI2048_BUILD_DESKTOP_TOOLS)
+  add_library(
+    ai2048_bench
+    STATIC
+      src/bench/benchmark.cpp
+      src/bench/platform_windows.cpp
+      src/bench/report.cpp
+      src/bench/seeds.cpp
+  )
+  target_include_directories(ai2048_bench PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(ai2048_bench PUBLIC ai2048_core ai2048_ai ai2048_compile_options)
+  if(WIN32)
+    target_link_libraries(ai2048_bench PRIVATE bcrypt psapi)
+  endif()
 endif()
 
 add_library(ai2048_protocol STATIC src/protocol/protocol.cpp)
 target_include_directories(ai2048_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_protocol PUBLIC ai2048_core ai2048_compile_options)
 
-if(WIN32)
+add_library(ai2048_session STATIC src/session/game_session.cpp)
+target_include_directories(ai2048_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ai2048_session PUBLIC ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options)
+
+if(WIN32 AND AI2048_BUILD_DESKTOP_TOOLS)
   add_executable(ai2048_host src/host/main.cpp)
   set_target_properties(ai2048_host PROPERTIES OUTPUT_NAME "ai2048-host")
   target_link_libraries(
     ai2048_host
-    PRIVATE ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options Threads::Threads ws2_32 bcrypt
+    PRIVATE ai2048_session ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options Threads::Threads ws2_32 bcrypt
   )
 endif()
 
-set(AI2048_GIT_COMMIT "unknown")
-execute_process(
-  COMMAND git rev-parse --short HEAD
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-  OUTPUT_VARIABLE AI2048_GIT_COMMIT
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-  ERROR_QUIET
-)
-execute_process(
-  COMMAND git status --porcelain
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-  OUTPUT_VARIABLE AI2048_GIT_STATUS
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-  ERROR_QUIET
-)
-if(NOT AI2048_GIT_STATUS STREQUAL "")
-  string(APPEND AI2048_GIT_COMMIT "+dirty")
+if(AI2048_BUILD_DESKTOP_TOOLS)
+  set(AI2048_GIT_COMMIT "unknown")
+  execute_process(
+    COMMAND git rev-parse --short HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE AI2048_GIT_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  execute_process(
+    COMMAND git status --porcelain
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE AI2048_GIT_STATUS
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if(NOT AI2048_GIT_STATUS STREQUAL "")
+    string(APPEND AI2048_GIT_COMMIT "+dirty")
+  endif()
+
+  add_executable(ai2048_cli src/cli/main.cpp)
+  set_target_properties(ai2048_cli PROPERTIES OUTPUT_NAME "ai2048-cli")
+  target_link_libraries(ai2048_cli PRIVATE ai2048_bench ai2048_ai ai2048_core ai2048_compile_options)
+  target_compile_definitions(
+    ai2048_cli
+    PRIVATE
+      AI2048_APP_VERSION="${PROJECT_VERSION}"
+      AI2048_GIT_COMMIT="${AI2048_GIT_COMMIT}"
+      AI2048_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+  )
 endif()
 
-add_executable(ai2048_cli src/cli/main.cpp)
-set_target_properties(ai2048_cli PROPERTIES OUTPUT_NAME "ai2048-cli")
-target_link_libraries(ai2048_cli PRIVATE ai2048_bench ai2048_ai ai2048_core ai2048_compile_options)
-target_compile_definitions(
-  ai2048_cli
-  PRIVATE
-    AI2048_APP_VERSION="${PROJECT_VERSION}"
-    AI2048_GIT_COMMIT="${AI2048_GIT_COMMIT}"
-    AI2048_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
-)
-
-if(BUILD_TESTING)
+if(BUILD_TESTING AND AI2048_BUILD_DESKTOP_TOOLS)
   include(FetchContent)
 
   FetchContent_Declare(
@@ -137,6 +149,7 @@ if(BUILD_TESTING)
   add_executable(
     ai2048_core_tests
     tests/core/game_test.cpp
+    tests/core/move_trace_test.cpp
     tests/core/rng_test.cpp
     tests/core/rules_test.cpp
     tests/core/spawn_policy_test.cpp
@@ -168,10 +181,16 @@ if(BUILD_TESTING)
     ai2048_protocol_tests
     PRIVATE ai2048_protocol GTest::gtest_main ai2048_compile_options
   )
+  add_executable(ai2048_session_tests tests/session/game_session_test.cpp)
+  target_link_libraries(
+    ai2048_session_tests
+    PRIVATE ai2048_session GTest::gtest_main ai2048_compile_options
+  )
 
   include(GoogleTest)
   gtest_discover_tests(ai2048_kit_tests)
   gtest_discover_tests(ai2048_core_tests)
   gtest_discover_tests(ai2048_bench_tests)
   gtest_discover_tests(ai2048_protocol_tests)
+  gtest_discover_tests(ai2048_session_tests)
 endif()

@@ -1,7 +1,10 @@
 #include "ai/tdl2048_advisor.h"
 
-#include "ai/tdl2048_bridge.h"
 #include "core/rules.h"
+
+#if !defined(__ANDROID__)
+#include "ai/tdl2048_bridge.h"
+#endif
 
 namespace ai2048::ai {
 namespace {
@@ -9,6 +12,7 @@ namespace {
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
 
+#if !defined(__ANDROID__)
 [[nodiscard]] std::optional<core::Direction> FromUpstreamOpcode(int opcode) noexcept {
   switch (opcode) {
     case 0:
@@ -23,6 +27,7 @@ constexpr int kMaxDepthPly = 12;
       return std::nullopt;
   }
 }
+#endif
 
 }  // namespace
 
@@ -34,13 +39,25 @@ std::optional<Tdl2048Advisor> Tdl2048Advisor::Create(const std::string& weight_p
     }
     return std::nullopt;
   }
+#if defined(__ANDROID__)
+  (void)weight_path;
+  if (error != nullptr) {
+    *error = "TDL2048+ is unavailable on Android (weights are not packaged in the APK)";
+  }
+  return std::nullopt;
+#else
   if (!tdl_bridge::LoadWeights(weight_path, error)) {
     return std::nullopt;
   }
   return Tdl2048Advisor(depth_ply);
+#endif
 }
 
 std::optional<core::Direction> Tdl2048Advisor::Suggest(const core::Board& board) {
+#if defined(__ANDROID__)
+  (void)board;
+  return std::nullopt;
+#else
   std::string error;
   const auto opcode = tdl_bridge::PickMove(board, depth_ply_, &error);
   if (!opcode.has_value()) {
@@ -55,6 +72,7 @@ std::optional<core::Direction> Tdl2048Advisor::Suggest(const core::Board& board)
     return std::nullopt;
   }
   return direction;
+#endif
 }
 
 }  // namespace ai2048::ai

@@ -1,0 +1,90 @@
+#include "session/game_session.h"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <string>
+
+#include "protocol/protocol.h"
+
+namespace ai2048::session {
+namespace {
+
+[[nodiscard]] protocol::Request MakeRequest(std::uint64_t id, const std::string& op,
+                                            const std::string& payload = "{}") {
+  const std::string text =
+      "{\"id\":" + std::to_string(id) + ",\"op\":\"" + op + "\",\"payload\":" + payload + "}";
+  std::string error;
+  auto request = protocol::ParseRequest(text, &error);
+  EXPECT_TRUE(request.has_value()) << error;
+  return request.value();
+}
+
+TEST(GameSessionTest, HandlesNewGameMoveAndUndoThroughProtocol) {
+  GameSession session("");
+  const std::string created =
+      session.HandleBlocking(MakeRequest(1, "new_game", R"({"difficulty":"normal","seed":"7"})"));
+  EXPECT_NE(created.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(created.find(R"("ruleset":"std-v1")"), std::string::npos);
+  EXPECT_NE(created.find(R"("can_undo":false)"), std::string::npos);
+  bool moved = false;
+  for (const char* direction : {"up", "down", "left", "right"}) {
+    const std::string response = session.HandleBlocking(
+        MakeRequest(2, "move", std::string("{\"direction\":\"") + direction + "\"}"));
+    if (response.find(R"("moved":true)") != std::string::npos) {
+      moved = true;
+      EXPECT_NE(response.find(R"("can_undo":true)"), std::string::npos);
+      EXPECT_NE(response.find(R"("step":{"moved":true)"), std::string::npos);
+      EXPECT_NE(response.find(R"("spawned":true)"), std::string::npos);
+      EXPECT_NE(response.find(R"("moves":[{"fromRow":)"), std::string::npos);
+      EXPECT_NE(response.find(R"("gained":)"), std::string::npos);
+      break;
+    }
+  }
+  ASSERT_TRUE(moved);
+  const std::string undone = session.HandleBlocking(MakeRequest(3, "undo"));
+  EXPECT_NE(undone.find(R"("undone":true)"), std::string::npos);
+  EXPECT_NE(undone.find(R"("can_undo":false)"), std::string::npos);
+  const std::string bad =
+      session.HandleBlocking(MakeRequest(4, "new_game", R"({"difficulty":"impossible"})"));
+  EXPECT_NE(bad.find("bad_difficulty"), std::string::npos);
+}
+
+TEST(GameSessionTest, BlockingAiHandlesEveryRulesetWithTheCorrectAdvisor) {
+  GameSession session("");
+  const std::string easy =
+      session.HandleBlocking(MakeRequest(1, "new_game", R"({"difficulty":"easy","seed":"11"})"));
+  ASSERT_NE(easy.find(R"("ok":true)"), std::string::npos);
+  const std::string easy_ai = session.HandleBlocking(MakeRequest(2, "ai_move"));
+  EXPECT_NE(easy_ai.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(easy_ai.find("policy-expectimax-1"), std::string::npos);
+
+  const std::string hell =
+      session.HandleBlocking(MakeRequest(3, "new_game", R"({"difficulty":"hell","seed":"42"})"));
+  ASSERT_NE(hell.find(R"("ok":true)"), std::string::npos);
+  const std::string hell_ai = session.HandleBlocking(MakeRequest(4, "ai_move"));
+  EXPECT_NE(hell_ai.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(hell_ai.find("adversarial-minimax-1"), std::string::npos);
+
+  const std::string standard =
+      session.HandleBlocking(MakeRequest(5, "new_game", R"({"difficulty":"normal","seed":"7"})"));
+  ASSERT_NE(standard.find(R"("ok":true)"), std::string::npos);
+  const std::string unavailable = session.HandleBlocking(MakeRequest(6, "ai_move"));
+  EXPECT_NE(unavailable.find(R"("ok":false)"), std::string::npos);
+  EXPECT_NE(unavailable.find("ai_unavailable"), std::string::npos);
+}
+
+TEST(GameSessionTest, StateReportsSnapshotAndRulesetList) {
+  GameSession session("");
+  EXPECT_NE(session.Handle(MakeRequest(1, "state")).find("no_game"), std::string::npos);
+  const std::string listed = session.Handle(MakeRequest(2, "list_rulesets"));
+  EXPECT_NE(listed.find("hell-v1"), std::string::npos);
+  ASSERT_NE(session.Handle(MakeRequest(3, "new_game", R"({"seed":"7"})")).find(R"("ok":true)"),
+            std::string::npos);
+  const std::string state = session.Handle(MakeRequest(4, "state"));
+  EXPECT_NE(state.find(R"("board":[)"), std::string::npos);
+  EXPECT_NE(state.find(R"("ruleset":"std-v1")"), std::string::npos);
+}
+
+}  // namespace
+}  // namespace ai2048::session

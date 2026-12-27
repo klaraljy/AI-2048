@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <vector>
 
 namespace ai2048::core {
 namespace {
@@ -83,6 +84,37 @@ struct LineResult {
   return line;
 }
 
+struct CellCoordinate {
+  std::uint8_t row = 0;
+  std::uint8_t col = 0;
+};
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
+[[nodiscard]] CellCoordinate CellForOrder(Direction direction, int line_index,
+                                          int position) noexcept {
+  int row = 0;
+  int col = 0;
+  switch (direction) {
+    case Direction::kLeft:
+      row = line_index;
+      col = position;
+      break;
+    case Direction::kRight:
+      row = line_index;
+      col = kBoardSize - 1 - position;
+      break;
+    case Direction::kUp:
+      row = position;
+      col = line_index;
+      break;
+    case Direction::kDown:
+      row = kBoardSize - 1 - position;
+      col = line_index;
+      break;
+  }
+  return CellCoordinate{static_cast<std::uint8_t>(row), static_cast<std::uint8_t>(col)};
+}
+
 void WriteLine(Board& board, Direction direction, int line_index, const Line& line) noexcept {
   for (int position = 0; position < kBoardSize; ++position) {
     int row = 0;
@@ -132,6 +164,57 @@ MoveResult Move(const Board& board, Direction direction) noexcept {
     result.board = next;
   }
   return result;
+}
+
+std::vector<TileMove> MoveTileTrace(const Board& board, Direction direction) {
+  if (!Move(board, direction).moved) {
+    return {};
+  }
+  struct Entry {
+    std::uint8_t exponent = 0;
+    int position = 0;
+  };
+  std::vector<TileMove> moves;
+  moves.reserve(static_cast<std::size_t>(kBoardSize) * static_cast<std::size_t>(kBoardSize));
+  for (int line_index = 0; line_index < kBoardSize; ++line_index) {
+    const Line line = ReadLine(board, direction, line_index);
+    std::array<Entry, kBoardSize> entries{};
+    int count = 0;
+    for (int position = 0; position < kBoardSize; ++position) {
+      const auto index = static_cast<std::size_t>(position);
+      if (line[index] != kEmptyExponent) {
+        entries[static_cast<std::size_t>(count)] = Entry{line[index], position};
+        ++count;
+      }
+    }
+    int out = 0;
+    int index = 0;
+    while (index < count) {
+      const Entry& current = entries[static_cast<std::size_t>(index)];
+      const std::size_t next_index = static_cast<std::size_t>(index) + 1U;
+      const bool pair = (next_index < static_cast<std::size_t>(count)) &&
+                        entries[next_index].exponent == current.exponent &&
+                        current.exponent < kMaxExponent;
+      const CellCoordinate destination = CellForOrder(direction, line_index, out);
+      const CellCoordinate source = CellForOrder(direction, line_index, current.position);
+      if (pair) {
+        const Entry& absorbed = entries[next_index];
+        const CellCoordinate absorbed_source =
+            CellForOrder(direction, line_index, absorbed.position);
+        moves.push_back(TileMove{source.row, source.col, destination.row, destination.col,
+                                 static_cast<std::uint8_t>(current.exponent + 1U), false});
+        moves.push_back(TileMove{absorbed_source.row, absorbed_source.col, destination.row,
+                                 destination.col, absorbed.exponent, true});
+        index += 2;
+      } else {
+        moves.push_back(TileMove{source.row, source.col, destination.row, destination.col,
+                                 current.exponent, false});
+        ++index;
+      }
+      ++out;
+    }
+  }
+  return moves;
 }
 
 bool HasLegalMove(const Board& board) noexcept {

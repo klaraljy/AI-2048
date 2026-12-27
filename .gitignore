@@ -4,3 +4,9 @@
 /.cache/
 *.user
 CMakeUserPresets.json
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/app/.externalNativeBuild/
+android/local.properties

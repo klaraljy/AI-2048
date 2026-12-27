@@ -36,17 +36,14 @@
 #include <utility>
 #include <vector>
 
-#include "ai/adversarial_advisor.h"
-#include "ai/adversarial_spawner.h"
-#include "ai/policy_expectimax_advisor.h"
-#include "ai/tdl2048_advisor.h"
 #include "core/game.h"
 #include "core/ruleset.h"
 #include "protocol/protocol.h"
+#include "session/game_session.h"
 
-namespace ai = ai2048::ai;
 namespace core = ai2048::core;
 namespace protocol = ai2048::protocol;
+namespace gs = ai2048::session;
 
 namespace {
 
@@ -73,10 +70,6 @@ constexpr std::uint8_t kWebSocketLengthMask = 0x7F;
 constexpr std::uint8_t kWebSocketLength16 = 126;
 constexpr std::uint8_t kWebSocketLength64 = 127;
 constexpr int kSocketBacklog = 8;
-constexpr std::int64_t kTdlDepthNormal = 2;
-constexpr std::int64_t kTdlDepthStrong = 4;
-constexpr int kPolicyDepthStrong = 2;
-constexpr int kPolicyDepthNormal = 1;
 constexpr std::uint32_t kSha1DigestBytes = 20;
 constexpr std::uint32_t kWebSocketGuidShift = 8;
 
@@ -398,281 +391,12 @@ struct Connection : std::enable_shared_from_this<Connection> {
   bool open = true;
 };
 
-[[nodiscard]] std::optional<core::RulesetId> DifficultyToRuleset(std::string_view difficulty) {
-  if (difficulty == "normal" || difficulty == "std-v1") {
-    return core::RulesetId::kStdV1;
-  }
-  if (difficulty == "easy" || difficulty == "easy-v1") {
-    return core::RulesetId::kEasyV1;
-  }
-  if (difficulty == "hard" || difficulty == "hard-mix-v1") {
-    return core::RulesetId::kHardMixV1;
-  }
-  if (difficulty == "hell" || difficulty == "hell-v1") {
-    return core::RulesetId::kHellV1;
-  }
-  return std::nullopt;
-}
-
-[[nodiscard]] std::optional<core::Direction> ParseDirection(std::string_view text) {
-  if (text == "up") {
-    return core::Direction::kUp;
-  }
-  if (text == "down") {
-    return core::Direction::kDown;
-  }
-  if (text == "left") {
-    return core::Direction::kLeft;
-  }
-  if (text == "right") {
-    return core::Direction::kRight;
-  }
-  return std::nullopt;
-}
-
-[[nodiscard]] std::optional<std::uint64_t> ParseSeed(std::string_view text) {
-  if (text.empty()) {
-    return std::nullopt;
-  }
-  std::uint64_t value = 0;
-  for (const char digit_character : text) {
-    if (digit_character < '0' || digit_character > '9') {
-      return std::nullopt;
-    }
-    const auto digit = static_cast<std::uint64_t>(digit_character - '0');
-    if (value > (UINT64_MAX - digit) / 10U) {
-      return std::nullopt;
-    }
-    value = value * 10U + digit;
-  }
-  return value;
-}
-
-[[nodiscard]] std::string GenerateSeed() {
-  std::random_device device;
-  const auto now = static_cast<std::uint64_t>(
-      std::chrono::high_resolution_clock::now().time_since_epoch().count());
-  return std::to_string(now ^ (static_cast<std::uint64_t>(device()) << 32U));
-}
-
-[[nodiscard]] std::string SnapshotResponse(const core::Game& game) {
-  return "\"snapshot\":" + protocol::SnapshotJson(game.Snapshot(), game.undo_depth() > 0U);
-}
-
-struct AiJob {
-  std::uint64_t id = 0;
-  core::Board board{};
-  core::RulesetId ruleset = core::RulesetId::kStdV1;
-  std::string strength;
-  std::uint64_t generation = 0;
-  std::uint64_t state_seq = 0;
-};
-
-class Session {
- public:
-  explicit Session(std::string weights_path)
-      : weights_path_(std::move(weights_path)),
-        hell_spawner_(std::make_unique<ai::AdversarialSpawner>()) {}
-
-  [[nodiscard]] std::string Handle(const protocol::Request& request) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return HandleLocked(request);
-  }
-
-  [[nodiscard]] std::optional<AiJob> PrepareAi(const protocol::Request& request,
-                                               std::string* error) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    if (!game_.has_value()) {
-      SetError(error, "no active game");
-      return std::nullopt;
-    }
-    const core::GameSnapshot snapshot = game_->Snapshot();
-    if (snapshot.game_over) {
-      SetError(error, "game is over");
-      return std::nullopt;
-    }
-    std::string strength = "normal";
-    const auto found = request.payload.find("strength");
-    if (found != request.payload.end()) {
-      strength = found->second;
-    }
-    if (strength != "normal" && strength != "strong") {
-      SetError(error, "strength must be normal or strong");
-      return std::nullopt;
-    }
-    AiJob job;
-    job.id = request.id;
-    job.board = snapshot.board;
-    job.ruleset = snapshot.ruleset;
-    job.strength = strength;
-    job.generation = generation_;
-    job.state_seq = snapshot.state_seq;
-    return job;
-  }
-
-  [[nodiscard]] bool IsCurrent(std::uint64_t generation) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return generation == generation_;
-  }
-
-  [[nodiscard]] std::string WeightsPathCopy() {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return weights_path_;
-  }
-
- private:
-  [[nodiscard]] std::string HandleLocked(const protocol::Request& request) {
-    if (request.op == "new_game") {
-      return NewGame(request);
-    }
-    if (request.op == "state") {
-      if (!game_.has_value()) {
-        return protocol::ErrorResponse(request.id, "no_game", "no active game");
-      }
-      return protocol::OkResponse(request.id, "{" + SnapshotResponse(*game_) + "}");
-    }
-    if (request.op == "list_rulesets") {
-      return protocol::OkResponse(
-          request.id, "{\"rulesets\":[\"std-v1\",\"easy-v1\",\"hard-mix-v1\",\"hell-v1\"]}");
-    }
-    if (request.op == "cancel_ai") {
-      ++generation_;
-      return protocol::OkResponse(request.id, "{\"cancelled\":true}");
-    }
-    if (!game_.has_value()) {
-      return protocol::ErrorResponse(request.id, "no_game", "no active game");
-    }
-    if (request.op == "move") {
-      return Move(request);
-    }
-    if (request.op == "undo") {
-      const bool undone = game_->Undo();
-      if (undone) {
-        ++generation_;
-      }
-      std::string result = "{\"undone\":" + std::string(undone ? "true" : "false") + "," +
-                           SnapshotResponse(*game_) + "}";
-      return protocol::OkResponse(request.id, result);
-    }
-    return protocol::ErrorResponse(request.id, "unknown_op", "unknown operation");
-  }
-
-  [[nodiscard]] std::string NewGame(const protocol::Request& request) {
-    std::string difficulty = "normal";
-    const auto found = request.payload.find("difficulty");
-    if (found != request.payload.end()) {
-      difficulty = found->second;
-    }
-    const auto ruleset = DifficultyToRuleset(difficulty);
-    if (!ruleset.has_value()) {
-      return protocol::ErrorResponse(request.id, "bad_difficulty", "unknown difficulty");
-    }
-    std::string seed_text = GenerateSeed();
-    const auto seed_found = request.payload.find("seed");
-    if (seed_found != request.payload.end()) {
-      seed_text = seed_found->second;
-    }
-    const auto seed = ParseSeed(seed_text);
-    if (!seed.has_value()) {
-      return protocol::ErrorResponse(request.id, "bad_seed", "seed must be an unsigned integer");
-    }
-    auto game = core::Game::New(
-        *ruleset, *seed, *ruleset == core::RulesetId::kHellV1 ? hell_spawner_.get() : nullptr);
-    if (!game.has_value()) {
-      game_.reset();
-      return protocol::ErrorResponse(request.id, "new_game_failed", "could not create game");
-    }
-    game_ = std::move(game.value());
-    ++generation_;
-    std::string result = "{\"seed\":\"" + std::to_string(*seed) + "\",";
-    result += SnapshotResponse(*game_);
-    result += "}";
-    return protocol::OkResponse(request.id, result);
-  }
-
-  [[nodiscard]] std::string Move(const protocol::Request& request) {
-    if (!game_.has_value()) {
-      return protocol::ErrorResponse(request.id, "no_game", "no active game");
-    }
-    const auto found = request.payload.find("direction");
-    if (found == request.payload.end()) {
-      return protocol::ErrorResponse(request.id, "bad_direction", "direction is required");
-    }
-    const auto direction = ParseDirection(found->second);
-    if (!direction.has_value()) {
-      return protocol::ErrorResponse(request.id, "bad_direction", "unknown direction");
-    }
-    const core::MoveOutcome outcome = game_.value().ApplyMove(direction.value());
-    if (outcome.move.moved) {
-      ++generation_;
-    }
-    std::string result = "{\"moved\":" + std::string(outcome.move.moved ? "true" : "false");
-    result += ",\"score_gained\":" + std::to_string(outcome.move.score_gained) + ",";
-    result += SnapshotResponse(game_.value());
-    result += "}";
-    return protocol::OkResponse(request.id, result);
-  }
-
-  std::mutex mutex_;
-  std::optional<core::Game> game_;
-  std::string weights_path_;
-  std::unique_ptr<ai::AdversarialSpawner> hell_spawner_;
-  std::uint64_t generation_ = 0;
-};
-
-struct AiReply {
-  bool ok = false;
-  std::string result_or_message;
-  std::string code = "ai_error";
-};
-
-[[nodiscard]] AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
-  std::string error;
-  std::optional<core::Direction> direction;
-  std::string label;
-  if (job.ruleset == core::RulesetId::kStdV1) {
-    const int depth = job.strength == "strong" ? static_cast<int>(kTdlDepthStrong)
-                                               : static_cast<int>(kTdlDepthNormal);
-    label = "tdl2048+" + std::to_string(depth) + "p";
-    auto advisor = ai::Tdl2048Advisor::Create(weights_path, depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error.empty() ? "TDL2048+ unavailable (pass --weights)" : error,
-              "ai_unavailable"};
-    }
-    direction = advisor->Suggest(job.board);
-  } else if (job.ruleset == core::RulesetId::kHellV1) {
-    const int depth = job.strength == "strong" ? kPolicyDepthStrong : kPolicyDepthNormal;
-    label = "adversarial-minimax-" + std::to_string(depth);
-    auto advisor = ai::AdversarialAdvisor::Create(depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error, "ai_error"};
-    }
-    direction = advisor->Suggest(job.board);
-  } else {
-    const int depth = job.strength == "strong" ? kPolicyDepthStrong : kPolicyDepthNormal;
-    label = "policy-expectimax-" + std::to_string(depth);
-    auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error, "ai_error"};
-    }
-    direction = advisor->Suggest(job.board);
-  }
-  if (!direction.has_value()) {
-    return {false, "AI returned no direction", "ai_error"};
-  }
-  std::string result = "{\"direction\":";
-  const std::string direction_name = core::DirectionName(direction.value());
-  result += "\"" + direction_name + "\",";
-  result += "\"state_seq\":" + std::to_string(job.state_seq) + ",\"ai\":\"" + label + "\"}";
-  return {true, result, ""};
-}
-
-void StartAiWorker(std::shared_ptr<Connection> connection, std::shared_ptr<Session> session,
-                   AiJob job) {
+void StartAiWorker(std::shared_ptr<Connection> connection, std::shared_ptr<gs::GameSession> session,
+                   gs::AiJob job) {
   const std::string weights_path = session->WeightsPathCopy();
   std::thread([connection = std::move(connection), session = std::move(session),
                job = std::move(job), weights_path]() {
-    AiReply reply = ComputeAi(job, weights_path);
+    gs::AiReply reply = gs::ComputeAi(job, weights_path);
     if (!session->IsCurrent(job.generation)) {
       connection->SendText(protocol::ErrorResponse(
           job.id, "stale_ai", "AI result was cancelled because the game state changed"));
@@ -702,6 +426,9 @@ void StartAiWorker(std::shared_ptr<Connection> connection, std::shared_ptr<Sessi
   }
   if (extension == ".svg") {
     return "image/svg+xml";
+  }
+  if (extension == ".wav") {
+    return "audio/wav";
   }
   if (extension == ".ico") {
     return "image/x-icon";
@@ -752,7 +479,7 @@ void ServeStaticFile(SOCKET socket, const std::filesystem::path& web_root,
   static_cast<void>(SendAll(socket, response));
 }
 
-void HandleConnection(SOCKET socket, const std::shared_ptr<Session>& session,
+void HandleConnection(SOCKET socket, const std::shared_ptr<gs::GameSession>& session,
                       const std::filesystem::path& web_root) {
   const auto header = ReadHttpHeader(socket);
   if (!header.has_value()) {
@@ -917,7 +644,7 @@ int main(int argc, char** argv) {
       WSACleanup();
       return 1;
     }
-    auto session = std::make_shared<Session>(weights_path);
+    auto session = std::make_shared<gs::GameSession>(weights_path);
     std::cout << "ai2048-host listening on http://127.0.0.1:" << port << "/\n" << std::flush;
     while (true) {
       SOCKET client = accept(listener, nullptr, nullptr);

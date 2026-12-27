@@ -1,0 +1,52 @@
+# 前端（Windows 浏览器 / 后续 Android WebView）
+
+这套页面沿用用户在 `AI-2048` 中精心设计的 HTML/CSS/JS：布局、配色、方块持久
+ID 的滑动/合并动画、`animateUndo` 反向滑动、庆祝烟花、WebAudio 合成音效和输入锁
+均来自旧前端。新仓库只替换规则/AI 的状态与传输接缝，不重做视觉。
+
+## 文件与分工
+
+| 文件 | 职责 |
+|---|---|
+| `index.html` / `css/style.css` | 用户设计的页面结构与外观（保持） |
+| `js/renderer.js` | 持久 DOM 方块的滑动、合并弹跳、反向撤销动画（保持） |
+| `js/input.js` | 键盘 / 触屏滑动 / 查询式输入锁（保持） |
+| `js/sound.js` | WebAudio 合成音效与用户提供的鼓声素材（保持） |
+| `js/celebration.js` | 两侧烟花庆祝（保持） |
+| `js/main.js` | 旧装配层；状态胶水改为接收 C++ snapshot 与 `step` 轨迹 |
+| `js/transport.js` | 同源 WebSocket 协议；只连 `ai2048-host`，无 JS 规则回退 |
+| `js/config.js` | 四档难度与三档 AI 强度的数据（保留旧控件与默认值） |
+
+旧 `game.js` 和 `rng.js` 的 JS 规则实现没有进入新前端：棋盘、生成、计分、撤销与
+AI 全部由 C++ `GameSession` 产生。页面里的 `game` 只是当前 snapshot 的只读视图。
+
+## 运行
+
+使用项目根目录的 `AI-2048-2` 启动器（桌面快捷方式）或：
+
+```powershell
+& '.\build\windows-release\ai2048-host.exe' --port 47800 --web-root '.\web' `
+  --weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w'
+```
+
+打开 `http://127.0.0.1:47800/`。标准模式需要 `4x6patt.w`；缺权重时 host 返回
+`ai_unavailable`，页面显示错误，不会用 JS 重新算规则或偷偷降级。
+
+## 状态接缝
+
+- `new_game` 返回 `snapshot`（16 格指数、分数、`can_undo`、`max_tile` 等）。
+- `move` 返回 `snapshot` 和与旧 `Game.step()` 同形状的 `step`：
+  `moves`（每块 `from/to/exponent/merged`）、`spawn`、`gained`、`overflow`。
+  `renderer.animateMove(step, beforeBoard, score, best)` 原样消费它。
+- `undo` 返回恢复后的 `snapshot`，`renderer.animateUndo` 继续做反向滑动。
+- 难度由 host 创建；AI 请求 `ai_move` 按当前 UI 强度选择新 AI 的 depth。
+- AI 异步搜索期间输入锁/按钮会禁用；`stateEpoch` 防止新开一局后被旧回包覆盖。
+- 最高分使用按 ruleset 分开的 `ai2048.best.v2.<ruleset>`；旧 `ai2048.best` 保留
+  不动、不混入新记录。旧默认值保持：困难 + 最强、速度中等。
+
+## 验证
+
+- `scripts/web-smoke.ps1`：host WebSocket 协议冒烟。
+- 浏览器自动化：用 Chrome CDP 驱动旧 UI 的键盘走子、撤销、AI 单步、难度切换、hell
+  撤销与标准 TDL 权重 AI；结果记录在项目缓存 evidence。
+- 页面为纯本地资源，无外部 CDN/网络请求；无 `game.js` 本地规则回退。
