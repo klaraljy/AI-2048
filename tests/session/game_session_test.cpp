@@ -86,5 +86,20 @@ TEST(GameSessionTest, StateReportsSnapshotAndRulesetList) {
   EXPECT_NE(state.find(R"("ruleset":"std-v1")"), std::string::npos);
 }
 
+TEST(GameSessionTest, HellStrongStrengthUsesExactSpawnerLookahead) {
+  GameSession session("");
+  const std::string hell =
+      session.HandleBlocking(MakeRequest(1, "new_game", R"({"difficulty":"hell","seed":"42"})"));
+  ASSERT_NE(hell.find(R"("ok":true)"), std::string::npos);
+  const std::string standard =
+      session.HandleBlocking(MakeRequest(2, "ai_move", R"({"strength":"standard"})"));
+  EXPECT_NE(standard.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(standard.find("hell-exact-spawner-4"), std::string::npos);
+  const std::string expert =
+      session.HandleBlocking(MakeRequest(3, "ai_move", R"({"strength":"expert"})"));
+  EXPECT_NE(expert.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(expert.find("hell-exact-spawner-5"), std::string::npos);
+}
+
 }  // namespace
 }  // namespace ai2048::session

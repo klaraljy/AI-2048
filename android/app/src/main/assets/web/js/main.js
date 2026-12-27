@@ -585,8 +585,10 @@ function rulesHtml() {
     标准模式使用 MIT TDL2048+ 4x6patt 权重和 expectimax；入门/中等/最强分别映射
     TDL 2/3/4 层。简单与困难模式在有 TDL 权重时跨规则复用 TDL2048+ expectimax
     （简单 1/2 层、困难最强 3 层，沿用上游标准概率模型）；缺权重时回退第一方
-    PolicyExpectimax（按当前 ruleset 的真实生成权重枚举）。地狱使用独立的 AdversarialAdvisor minimax +
-    强评估，不借用 TDL 的随机期望；地狱生成规则仍使用冻结的第一方评估。
+    PolicyExpectimax（按当前 ruleset 的真实生成权重枚举）。地狱入门/普通使用独立
+    AdversarialAdvisor minimax；中等/最强使用 HellExactAdvisor，按实际确定性
+    AdversarialSpawner 深搜 4/5 步。两者都不借用 TDL 的随机期望；地狱生成规则仍使用
+    冻结的第一方评估。
   </p>
   <p class="rule-note">
     AI 的建议只是建议：每个方向都要经过 core 的合法步校验才会落到棋盘上；AI 永不调用撤销。

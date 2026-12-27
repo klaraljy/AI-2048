@@ -29,6 +29,24 @@ related: docs/WEB_UI.md, docs/TEST_PLAN.md, docs/IMPLEMENTATION_PLAN.md
   Evil-2048 的玩家/恶作剧生成器共用启发式并以 minimax 选择恶意落点。仅作算法参考，
   未复制它们的产品代码。
 
+## 前人经验重点（2026-12-27 第二轮调研）
+
+- [nneonneo/2048-ai](https://github.com/nneonneo/2048-ai) 与 [作者对 expectimax 的解释](https://stackoverflow.com/a/22498940/1204143)：玩家 max、出块按 90/10 求期望；
+  高效位棋盘 + 空格/大牌靠边角评估；搜索速度本身就是强度的一部分。
+- [JSTAGE《Design of Evaluation Functions and Performance Comparison of Search Algorithms in the Game "2048"》](https://www.jstage.jst.go.jp/article/adadapic/2026/0/2026_38/_pdf/-char/en)：比较多种搜索算法与评估函数，单调性、空格、平滑度等是核心评估项；加深搜索能提高高牌到达率。
+- [Evil-2048（MichaelKim）](https://github.com/MichaelKim/evil-2048/tree/4863359c20e82e55d415d3c252706a60bc235dd5)：恶意落点用 minimax，玩家/生成器共用同一个启发式；作者提到 AI 按“evil tiles”
+  假设时反而略强，说明“按最坏出块评估”本身是有效思路。
+- [SerenityOS 2048 Evil AI PR](https://github.com/SerenityOS/serenity/pull/7146)：恶意生成器选最差位置/数值，玩家得分可作次级比较；
+  说明 evil 规则可以由一个确定性的固定生成器实现。
+- n-tuple / TD 路线（[ootomonaiso/ai2048](https://github.com/ootomonaiso/ai2048) 等）：价值函数来自模式查表；叶子评估质量决定浅层搜索上限。
+- 旧项目搜索经验：相同评估下旧规则 depth4/6/8 的 100 局均分约 17,644 / 30,715 / 39,455；
+  置换表、迭代加深、自适应深度值得借鉴。旧搜索注释特别指出 **expectimax 没有 min 节点，不能直接套 alpha-beta**；
+  hell 的玩家 max / spawner min 才是可剪枝的确定性对抗树（若保留全候选 minimax）。
+- 对本项目的落点：①叶子评估（单调性/snake/merge/空位/角）已证明是最大杠杆；
+  ②真实 hell 生成器是确定性策略而不是随机机会节点，预测实际 `AdversarialSpawner::ChooseSpawn`
+  的深度搜索值得优先实测；③TDL 4x6patt 很强但只在标准概率下训练，用于 hard 属于跨分布复用；
+  ④任何深度都必须用固定深度/节点预算，不能以墙钟决定走子。
+
 ## 发现与采用的路线
 
 标准主线不修改。hard/easy 的原始 chance 枚举是正确的，但浅层手工叶子不足以支撑
@@ -117,6 +135,34 @@ hell `hell-adversarial-tuned-d2-100-final.json` 均分 11,656.9、p95 433µs（�
   混合，不再把“两者必须共用同一个 Evaluate”作为本轮硬约束；S5 文档需记录这一
   与 S3 原措辞的差异，供用户确认。
 
+### 4. 2026-12-27 第三轮：HellExactAdvisor（真实确定性生成器深搜）
+
+按新目标实现 `src/ai/hell_exact_advisor.{h,cpp}`：对玩家每个方向走一步后，调用原样的
+`AdversarialSpawner::ChooseSpawn` 得到实际唯一落点，再继续下一玩家步；不再像 minimax
+那样把全部空格×2/4 都当作对手任选。生成规则未改，`EvaluateBoard`/`AdversarialSpawner`
+未改。CLI 新 `--ai exact --ruleset hell-v1 --depth N`；20 局粗筛：
+
+| 精确生成器玩家步深度 | 20 局均分 | 中位 | max | 每步均值 / p95 | 耗时 |
+|---:|---:|---:|---:|---|---:|
+| 2 | 8,624.6 | 3,300 | 1024 | 72.8µs / 140µs | 0.8s |
+| 3 | 21,278 | 21,116 | 2048 | 272.5µs / 538µs | 5.8s |
+| 4 | 55,542.6 | 54,476 | 4096 | 688.5µs / 1,376µs | 33.2s |
+| 5 | **79,676.8** | 77,988 | 8192 | 2.31ms / 4.81ms | 157.0s |
+
+**100 局确认（d5）**：均分 **82,486.84**、中位 77,988、p10 31,812、p90 127,760、
+max 8192；2048/4096/8192 到达率 **100% / 70% / 36%**；平均 3,473.63 步；每步均值
+2.258ms / p95 4.714ms / p99 6.353ms；峰值 71.16 MiB；报告
+`evidence/exact-hell-d5-100.json`。相对旧 minimax d2 的 11,656.88 提升约 **7.1 倍**，
+已超过 30k 与 50k 两档目标；这是**按当前真实确定性生成器规则**得到的，不是改规则或
+改了计算概率。d4 20 局也已超过 30k；生产路由：hell `beginner/normal` 保留
+Adversarial minimax d1，`standard` 用 exact d4，`strong/expert` 用 exact d5（默认最强
+即 exact d5）。
+
+**hard 4p 单局探针**：同一 seed 0，TDL 4p 为 272,492（9,538 步，max 16384，每步均值
+12.35ms / p95 38.57ms，单局耗时约 120s；对比 d3 同 seed 154,952）。4p 有提升迹象，
+但 100 局约需 3.3 小时，暂不作为生产默认、也不声称达标；后续继续评估 hard 的自适应
+深度 / TDL 候选 + 真实 H2 复核，未确认前保持 hard 最强 TDL 3p 的 194,382.08。
+
 ## 失败/已撤销的候选
 
 - `PolicyExpectimax` 叶子直接换成 TDL pattern（`method::common` 以及正确 specialized
@@ -134,7 +180,7 @@ hell `hell-adversarial-tuned-d2-100-final.json` 均分 11,656.9、p95 433µs（�
 | normal（标准） | TDL 2/3/4p（原有） | 必需 `4x6patt.w`；缺权重 `ai_unavailable` |
 | easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；回退 Policy depth1/2 | 有 `4x6patt.w` 用 TDL；缺权重用强第一方 Policy（真实 chance） |
 | hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；回退 Policy depth1/2/3 | 同上；最强档才用 3p，p95 约 0.89ms |
-| hell | Adversarial depth1（入门/普通）/ depth2（中等/强/最强） | 不需权重；生成规则不变；强评估 + 得分项 |
+| hell | Adversarial depth1（入门/普通）；HellExactAdvisor 真实生成器深搜 depth4（中等）/ depth5（强/最强） | 不需权重；生成规则不变；强评估 + 得分项；入门/普通保留 minimax 安全回退 |
 
 本文件记录的是本轮调优，**不自行批准 S5**；最终 100 局报告、KIT 日志与用户试玩确认
 在后续提交/文档补齐。已同步更新旧 UI 的规则说明文本（不改布局/动画/音效）。

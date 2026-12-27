@@ -13,6 +13,7 @@
 
 #include "ai/adversarial_advisor.h"
 #include "ai/adversarial_spawner.h"
+#include "ai/hell_exact_advisor.h"
 #include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
 #include "core/game.h"
@@ -31,6 +32,8 @@ constexpr int kTdlDepthStrong = 4;
 constexpr int kPolicyDepthNormal = 1;
 constexpr int kPolicyDepthStrong = 2;
 constexpr int kHardExpertDepth = 3;
+constexpr int kExactHellStandardDepth = 4;
+constexpr int kExactHellStrongDepth = 5;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
 
@@ -322,16 +325,31 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     }
     direction = advisor->Suggest(job.board);
   } else if (job.ruleset == core::RulesetId::kHellV1) {
-    const int depth =
-        (job.strength == "strong" || job.strength == "standard" || job.strength == "expert")
-            ? kPolicyDepthStrong
-            : kPolicyDepthNormal;
-    label = "adversarial-minimax-" + std::to_string(depth);
-    auto advisor = ai::AdversarialAdvisor::Create(depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error, "ai_error"};
+    int exact_depth = 0;
+    if (job.strength == "strong" || job.strength == "expert") {
+      exact_depth = kExactHellStrongDepth;
+    } else if (job.strength == "standard") {
+      exact_depth = kExactHellStandardDepth;
     }
-    direction = advisor->Suggest(job.board);
+    if (exact_depth > 0) {
+      auto exact = ai::HellExactAdvisor::Create(exact_depth, &error);
+      if (exact.has_value()) {
+        direction = exact->Suggest(job.board);
+        label = "hell-exact-spawner-" + std::to_string(exact_depth);
+      }
+    }
+    if (!direction.has_value()) {
+      const int depth =
+          (job.strength == "strong" || job.strength == "standard" || job.strength == "expert")
+              ? kPolicyDepthStrong
+              : kPolicyDepthNormal;
+      label = "adversarial-minimax-" + std::to_string(depth);
+      auto advisor = ai::AdversarialAdvisor::Create(depth, &error);
+      if (!advisor.has_value()) {
+        return {false, error, "ai_error"};
+      }
+      direction = advisor->Suggest(job.board);
+    }
   } else {
     int depth = (job.strength == "strong" || job.strength == "standard" || job.strength == "expert")
                     ? kPolicyDepthStrong

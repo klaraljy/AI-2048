@@ -54,6 +54,7 @@ add_library(
     src/ai/baseline_advisor.cpp
     src/ai/board_evaluation.cpp
     src/ai/greedy_advisor.cpp
+    src/ai/hell_exact_advisor.cpp
     src/ai/policy_expectimax_advisor.cpp
     src/ai/strong_board_evaluation.cpp
     src/ai/tdl2048_advisor.cpp
@@ -170,6 +171,7 @@ if(BUILD_TESTING AND AI2048_BUILD_DESKTOP_TOOLS)
     ai2048_bench_tests
     tests/ai/adversarial_test.cpp
     tests/ai/baseline_advisor_test.cpp
+    tests/ai/hell_exact_advisor_test.cpp
     tests/ai/policy_expectimax_advisor_test.cpp
     tests/ai/strong_board_evaluation_test.cpp
     tests/bench/bench_test.cpp

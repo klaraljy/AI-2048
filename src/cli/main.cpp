@@ -18,6 +18,7 @@
 #include "ai/adversarial_spawner.h"
 #include "ai/baseline_advisor.h"
 #include "ai/greedy_advisor.h"
+#include "ai/hell_exact_advisor.h"
 #include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
 #include "bench/benchmark.h"
@@ -47,6 +48,7 @@ constexpr int kDefaultPolicyDepthPly = 1;
 constexpr int kDefaultAdversarialDepthPly = 1;
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
+constexpr int kMaxExactDepthPly = 5;
 constexpr std::size_t kDefaultThreads = 1;
 constexpr std::size_t kMaxThreads = 64;
 constexpr double kBytesPerMiB = 1048576.0;
@@ -71,13 +73,14 @@ void PrintUsage(std::ostream& out) {
   out << "ai2048-cli " << AI2048_APP_VERSION << " (commit " << AI2048_GIT_COMMIT << ")\n";
   out << "Usage:\n";
   out << "  ai2048-cli version\n";
-  out << "  ai2048-cli bench --ai tdl|baseline|policy|adversarial --seeds <seed-file> --out "
+  out << "  ai2048-cli bench --ai tdl|baseline|policy|adversarial|exact --seeds <seed-file> --out "
          "<report.json>\n";
   out << "      [--ruleset std-v1|easy-v1|hard-mix-v1] [--depth N] [--threads 1] [--limit N]\n";
   out << "      [--weights <4x6patt.w>] [--paired-baseline] [--paired-greedy]\n";
   out << "\n";
   out << "AI/ruleset: tdl & baseline -> std-v1; policy -> std-v1/easy-v1/hard-mix-v1;\n";
-  out << "            adversarial -> hell-v1. policy/adversarial --depth is 1..3 (default 1).\n";
+  out << "            adversarial -> hell-v1 (minimax, depth 1..3); exact -> hell-v1\n";
+  out << "            (real deterministic spawner lookahead, depth 1..5); default depth 1.\n";
   out << "            --paired-baseline requires --ai tdl --ruleset std-v1\n";
   out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
   out << "            --paired-greedy adds a greedy heuristic arm for --ai adversarial hell-v1.\n";
@@ -139,8 +142,8 @@ void PrintUsage(std::ostream& out) {
     }
   }
   if (options.ai != "tdl" && options.ai != "baseline" && options.ai != "policy" &&
-      options.ai != "adversarial") {
-    throw std::runtime_error("--ai must be tdl, baseline, policy, or adversarial");
+      options.ai != "adversarial" && options.ai != "exact") {
+    throw std::runtime_error("--ai must be tdl, baseline, policy, adversarial, or exact");
   }
   const auto parsed_ruleset = core::ParseRuleset(options.ruleset);
   if (!parsed_ruleset.has_value()) {
@@ -151,6 +154,9 @@ void PrintUsage(std::ostream& out) {
     options.depth_ply = kDefaultPolicyDepthPly;
   }
   if (options.ai == "adversarial" && !options.depth_specified) {
+    options.depth_ply = kDefaultAdversarialDepthPly;
+  }
+  if (options.ai == "exact" && !options.depth_specified) {
     options.depth_ply = kDefaultAdversarialDepthPly;
   }
   if (options.ai == "baseline" || options.paired_baseline) {
@@ -164,9 +170,9 @@ void PrintUsage(std::ostream& out) {
     if (options.ruleset_id == core::RulesetId::kHellV1) {
       throw std::runtime_error("policy advisor is not for hell-v1; use --ai adversarial");
     }
-  } else if (options.ai == "adversarial") {
+  } else if (options.ai == "adversarial" || options.ai == "exact") {
     if (options.ruleset_id != core::RulesetId::kHellV1) {
-      throw std::runtime_error("--ai adversarial requires --ruleset hell-v1");
+      throw std::runtime_error("--ai adversarial/exact requires --ruleset hell-v1");
     }
   }
   if (options.depth_ply < kMinDepthPly || options.depth_ply > kMaxDepthPly) {
@@ -174,6 +180,9 @@ void PrintUsage(std::ostream& out) {
   }
   if ((options.ai == "policy" || options.ai == "adversarial") && options.depth_ply > 3) {
     throw std::runtime_error("policy/adversarial depth must be in [1, 3] player moves");
+  }
+  if (options.ai == "exact" && options.depth_ply > kMaxExactDepthPly) {
+    throw std::runtime_error("exact depth must be in [1, 5] player moves");
   }
   if (options.threads == 0U || options.threads > kMaxThreads) {
     throw std::runtime_error("threads must be in [1, 64]");
@@ -227,6 +236,7 @@ int RunBench(const std::span<char*>& args) {
   std::optional<ai::Tdl2048Advisor> tdl_advisor;
   std::optional<ai::PolicyExpectimaxAdvisor> policy_advisor;
   std::optional<ai::AdversarialAdvisor> adversarial_advisor;
+  std::optional<ai::HellExactAdvisor> exact_advisor;
   ai::BaselineAdvisor baseline_advisor;
   ai::GreedyAdvisor greedy_advisor;
   ai::AdversarialSpawner adversarial_spawner;
@@ -250,6 +260,13 @@ int RunBench(const std::span<char*>& args) {
     adversarial_advisor = ai::AdversarialAdvisor::Create(options.depth_ply, &error);
     if (!adversarial_advisor.has_value()) {
       std::cerr << "adversarial advisor error: " << error << "\n";
+      return 1;
+    }
+  }
+  if (options.ai == "exact") {
+    exact_advisor = ai::HellExactAdvisor::Create(options.depth_ply, &error);
+    if (!exact_advisor.has_value()) {
+      std::cerr << "exact advisor error: " << error << "\n";
       return 1;
     }
   }
@@ -288,6 +305,16 @@ int RunBench(const std::span<char*>& args) {
                      "first-party AdversarialAdvisor minimax; player max / spawner min; depth=" +
                          std::to_string(options.depth_ply) + "; deterministic AdversarialSpawner",
                      &*adversarial_advisor, options.ruleset_id, &adversarial_spawner});
+  } else if (options.ai == "exact") {
+    if (!exact_advisor.has_value()) {
+      std::cerr << "exact advisor is not available\n";
+      return 1;
+    }
+    specs.push_back(
+        {"hell-exact-spawner-hell-v1",
+         "first-party HellExactAdvisor; real deterministic AdversarialSpawner line; depth=" +
+             std::to_string(options.depth_ply) + " player moves",
+         &*exact_advisor, options.ruleset_id, &adversarial_spawner});
   } else {
     specs.push_back({"first-party-one-ply-baseline",
                      "first-party one-ply expectimax with std-v1 spawn weights and board heuristic",
