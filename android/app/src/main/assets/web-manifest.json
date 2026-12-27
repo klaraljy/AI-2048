@@ -1,0 +1,61 @@
+{
+  "source": "web/",
+  "generatedBy": "scripts/sync-web-assets.ps1",
+  "files": [
+    {
+      "path": "assets/sounds/drum33.wav",
+      "sha256": "873e36c852452746aa0a599289e52c4e24b7f7acb8e4fd30e90859b753ed0bd3",
+      "bytes": 25124
+    },
+    {
+      "path": "css/style.css",
+      "sha256": "26e5844c2c9609ec6df5f776f082df9308f51e8cf8be9bce92f7186d3f0f4f26",
+      "bytes": 37365
+    },
+    {
+      "path": "index.html",
+      "sha256": "da674ae79c1bb57acc24aa8e0229ffa1befceff8f18589de27b7f1146a0f1c6d",
+      "bytes": 10357
+    },
+    {
+      "path": "js/celebration.js",
+      "sha256": "38fb0b5b2a702771c404f26699f04c9d77cadd5e505dd69d60d24e89ccd8bd19",
+      "bytes": 7679
+    },
+    {
+      "path": "js/config.js",
+      "sha256": "40c97947ee0caf969d707249c9fdaa80b5c17d57f9206b7f8192a49e8c65cb40",
+      "bytes": 3816
+    },
+    {
+      "path": "js/input.js",
+      "sha256": "5fda1385e33f72216fc290ef79a7bb3bbcf1f91898d82c5fa263e2f15865cfbd",
+      "bytes": 9569
+    },
+    {
+      "path": "js/main.js",
+      "sha256": "e057a853cd2480232436b54c266c16e868acf881b11d25407a5de30b5d11bd9a",
+      "bytes": 40477
+    },
+    {
+      "path": "js/renderer.js",
+      "sha256": "e21b6b0edf1c2f4f227f9956fc3df0071b3a8cdd879376d8be74d5490f663d6a",
+      "bytes": 30140
+    },
+    {
+      "path": "js/sound.js",
+      "sha256": "c2b61a4e3a7c2b3f8df70b896fc9f8e96ed0ab817086c5b08bb76160425e2261",
+      "bytes": 9262
+    },
+    {
+      "path": "js/transport.js",
+      "sha256": "aec52e2b1c76bcc2eda42cf61b1fe9b4c73f90b07f14815f12b2a059fa0a0166",
+      "bytes": 8665
+    },
+    {
+      "path": "README.md",
+      "sha256": "135924133f9504b7509671e19146b0b08395889cf13713dafc07d14b86511669",
+      "bytes": 2895
+    }
+  ]
+}

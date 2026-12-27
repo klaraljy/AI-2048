@@ -82,6 +82,12 @@ try {
   }
   Write-Host "PASS [format] $($sources.Count) first-party files"
 
+  Write-Host '=== KIT gate: Android web asset sync ==='
+  & (Join-Path $PSScriptRoot 'sync-web-assets.ps1') -Check
+  if ($LASTEXITCODE -ne 0) {
+    throw 'Android web assets are out of sync with web/'
+  }
+
   $presets = if ($Config -eq 'both') { @('windows-debug', 'windows-release') } else { @($Config) }
 
   foreach ($preset in $presets) {
