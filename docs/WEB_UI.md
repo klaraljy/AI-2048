@@ -58,14 +58,18 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 所有模式（含 hell）都有撤销按钮。AI 永不调用 undo；新 AI 的通道为：
 
 - 标准：TDL2048+ 4x6patt expectimax（入门/中等/最强 = 2/3/4 层；需要权重）
-- easy / hard：第一方 PolicyExpectimax（真实 ruleset 权重，depth1/2）
-- hell：第一方 AdversarialAdvisor minimax（depth1/2，非随机期望）
+- easy：有 `4x6patt.w` 时 TDL 1p/2p；hard：有 `4x6patt.w` 时 TDL 1p/2p/3p（最强
+  档 3p）；没有权重时回退第一方 PolicyExpectimax（真实 ruleset chance，depth1/2，
+  hard 最强可到 3）
+- hell：入门/普通用 AdversarialAdvisor depth1；中等/强/最强用 HellExactAdvisor
+  对真实确定性 AdversarialSpawner 深搜（5/6 层）。生成规则与标准/公开成绩口径不变，
+  详见 `docs/AI_TUNING.md`
 
 缺权重或引擎不可用时显示旧 `#notice` 错误条，不退回 JS 规则/AI；AI 计算在 host
 线程中进行，旧 UI 的思考状态不会阻塞浏览器事件；搜索期间旧按钮状态由 `aiThinking`/
 `actionPending` 保护。
 
-## 验证（2026-12-27，Release）
+## M6 初版验证（2026-12-27，Release）
 
 - KIT gate：58 个首方 C++ 文件 format/tidy、**54/54 CTest**、4 个负例自测 PASS；
   日志 `_tmp/AI-2048-2/evidence/kit-check-m6b.log`。
@@ -79,10 +83,60 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
   `C:\Users\lenovo\Desktop\AI-2048-2.lnk` 已创建并回读验证。
 - 协议冒烟 `scripts/web-smoke.ps1` 仍通过（host 单独运行时）。
 
+## 2026-12-27 用户反馈前端修复
+
+用户指出桌面/Android 下拉菜单突兀、Android 大分数被裁切/挤压，并反馈上次 Android
+体验中音量按钮似乎无效。修复只动接缝与必要样式，旧 UI 的桃色背景、字体、布局、
+方块动画、烟花、规则弹窗和音效素材均保留。
+
+- **统一自定义下拉**：旧页面三个 `.ctl` 原本是包住原生 `<select>` 的 `<label>`，弹出的
+  系统白色/蓝色菜单不受页面样式控制。现改为 `div.ctl[role=button][aria-haspopup=listbox]`
+  （可键盘聚焦）；原生 `<select>` 仍在 DOM 里作为值与状态的唯一持有者，但设为
+  `tabindex=-1` / `aria-hidden=true` / `pointer-events:none`，不再弹平台菜单。
+  `main.js` 的 `setupSelectMenu` 用 `<option>` 生成 `.ctl-menu` 按钮列表：支持鼠标/
+  触摸、Enter/Space 展开、上下键移动、Enter/Space 选中、Escape/Tab 关闭、点外部关闭；
+  选中后写回 `select.value` 并派发原生 `change`，难度/强度/速度既有监听无需改动。
+  样式沿用旧 UI 的 `--panel` 深棕与 `--accent` 青绿、10px 圆角、阴影；移动端选项触控
+  行高至少 38px。
+- **大分数自适应**：`renderer.js` 新增 `_fitScore/_fitScores`，仅在分数文本
+  `scrollWidth` 超出 `.score-roll.clientWidth` 时把字号从 24px 逐级缩到最低 12px；
+  `setScore`、`setBest`、`_rollNumber`（含 reduced-motion 分支）和 `relayout` 都会
+  调用。窄屏媒体查询里 `.scores { flex: 1 1 0 }` 固定其可用宽度，避免缩放分值反过来
+  改变分数框宽度造成反馈振荡。桌面/正常宽度保持原 24px 视觉。
+- **静音按钮排查**：当前 build 的旧 UI 逻辑本身是完整的——`sound.js` 的 `play()`
+  第一行是 `if (this.muted) return`，`toggleMute()` 同时写 localStorage 与
+  `aria-pressed` 图标。Chrome 与 Android 真实触摸均能从 false→true→false；Android
+  运行期音频节点探针还证明静音时走子不创建音频节点、取消静音后走子创建节点（详见
+  `docs/ANDROID.md`）。因此本轮没有修改静音逻辑，也无法在当前 build 复现“按钮无效”；
+  上次 APK 的具体旧版本未保留复现条件。
+- **Android 顶栏遮挡**：模拟器暴露状态栏覆盖标题/最高分的问题，在 Android 壳层加
+  system bars / cutout inset padding 与深色图标，详见 `docs/ANDROID.md`。
+- 其余旧 UI 交互未重做；本轮审查与回归覆盖下拉、分数、音量、键盘/触控、AI 单步、
+  Android 启动与离线资产。
+
+### 验证结果
+
+- KIT 全量门禁（2026-12-27，commit `0f11f05`）：`both` 配置构建/测试通过、Debug 与
+  Release 各 **59/59 CTest**、68 个首方文件 format/tidy、4 个负例全部被拒，退出码 0；
+  日志 `evidence/kit-check-ui-fix.log`。Android 资源同步检查也包含在门禁内。
+- 真实 Chrome CDP（日志 `evidence/ui-fix-check.log`）：难度菜单展开为
+  `hidden=false / open=true`，选项 标准/简单/困难/地狱，背景
+  `rgb(80, 51, 45)`、圆角 10px；选中“地狱”后值变为 `hell` 且菜单关闭。静音状态
+  false→true→false。360px 移动视口下注入 `526044` / `1260444` 后，分数 24px、
+  最高分 20px，两者 `scrollWidth == clientWidth` 且无裁切；截图
+  `evidence/mobile-ui-fix-360.png`。
+- Android API 35 模拟器 + 真实 `adb input tap`：下拉、大分数、原生 AI、状态栏 inset
+  与静音音频节点探针均通过；日志 `evidence/android-ui-check.log`、
+  `evidence/android-audio-probe.log`，截图 `evidence/android-ui-final.png`、
+  `evidence/android-ui-dropdown-open.png`。无窗口 `-no-audio` 模拟器**未做可听声音
+  确认**。
+
 ## 已知边界
 
 - 刷新网页会开新局；最高分和设置沿用旧 UI 行为（最高分按 ruleset 新 key 保存）。
 - 断连时旧 `#notice` 显示明确错误；当前需要重新打开启动器/刷新页面重连，未做自动重连。
-- 用户实机试玩/视觉细节验收尚未进行；Android 的 WebView/JNI 同步仍按 M7 待做
-  （M7 WIP 的旧同步脚本在恢复 Android 时需改为递归同步新 `web/` 的 css/js/assets）。
+- 本轮下拉/大分数/Android 顶栏已自动验证，但仍需用户在自己设备上确认视觉与手感；
+  可听声音未验证，静音逻辑本轮未复现问题也未改动。
+- Android 已在 x86_64 API 35 模拟器运行；还没有 Android 真机、arm64/armeabi 实机
+  运行或 Android 对 Windows 的同种子逐局对拍证据。
 - 未改旧仓库 `E:\DeepSeekProjects\AI-2048` 的任何文件；旧仓库只读。

@@ -210,3 +210,58 @@ entries:
     evidence_level: E3
     commit: WORKING_TREE
     timestamp: "2026-12-27T12:00:00+08:00"
+  - id: EVID-020
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both (log: evidence/kit-check-ui-fix.log; 68 first-party format/tidy, 59/59 CTest per config, 4 negative self-tests rejected)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 0f11f05
+    timestamp: "2026-12-27T17:21:13+08:00"
+  - id: EVID-021
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-020
+    command: 'Chrome CDP ui-fix-check.mjs: themed difficulty menu open/select, mute false->true->false, 360px mobile scores 526044/1260444 without clipping (log: evidence/ui-fix-check.log; screenshot: evidence/mobile-ui-fix-360.png)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 0f11f05
+    timestamp: "2026-12-27T17:12:53+08:00"
+  - id: EVID-022
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-023
+    command: 'Android API 35 x86_64 emulator: adb install/launch, offline assets, real-touch difficulty menu, large-score fit at 412 CSS px, native AI step, edge-to-edge insets (logs: android-ui-check.log, android-ui-final.png, android-ui-dropdown-open.png; emulator only, no physical device)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 0f11f05
+    timestamp: "2026-12-27T17:24:12+08:00"
+  - id: EVID-023
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-022
+    command: 'Android real-touch mute probe: aria-pressed false->true->false; muted AI step created 0 audio nodes, unmuted step created 2 oscillators + 1 buffer source with AudioContext.state=running (log: evidence/android-audio-probe.log; headless -no-audio, audible output not verified)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 0f11f05
+    timestamp: "2026-12-27T17:23:25+08:00"
+  - id: EVID-024
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/android-build.ps1 + apksigner verify + aapt2 dump badging; final debug APK 2,169,301 B, SHA256 3c4a807fd4e102c745b81620753df2a81b9d24eeb1d40d04f05da70d37b2d397; evidence/AI-2048-2-ui-fix-debug.apk; v2 debug signature, 3 ABI, no INTERNET permission'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 0f11f05
+    timestamp: "2026-12-27T17:26:00+08:00"
