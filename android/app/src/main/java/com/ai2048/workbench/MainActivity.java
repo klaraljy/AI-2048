@@ -1,14 +1,20 @@
 package com.ai2048.workbench;
 
 import android.app.Activity;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
@@ -27,6 +33,7 @@ public final class MainActivity extends Activity {
 
     private WebView webView;
     private NativeBridge bridge;
+    private FrameLayout rootView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,6 +45,31 @@ public final class MainActivity extends Activity {
         webView.setBackgroundColor(0xFF090E1A);
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        rootView = new FrameLayout(this);
+        rootView.setBackgroundColor(0xFFCF8571);
+        rootView.addView(webView);
+        rootView.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left;
+            int top;
+            int right;
+            int bottom;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = bars.bottom;
+            } else {
+                left = insets.getSystemWindowInsetLeft();
+                top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(left, top, right, bottom);
+            return insets;
+        });
+        applySystemBarStyle();
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -75,11 +107,13 @@ public final class MainActivity extends Activity {
         try {
             bridge = new NativeBridge(this);
             webView.addJavascriptInterface(bridge, "AI2048Native");
-            setContentView(webView);
+            setContentView(rootView);
+            rootView.requestApplyInsets();
             webView.loadUrl(START_URL);
         } catch (Throwable error) {
             Log.e(TAG, "native engine unavailable", error);
-            setContentView(webView);
+            setContentView(rootView);
+            rootView.requestApplyInsets();
             webView.loadDataWithBaseURL(
                     null,
                     "<!doctype html><meta charset='utf-8'>"
@@ -88,6 +122,25 @@ public final class MainActivity extends Activity {
                     "text/html",
                     "utf-8",
                     null);
+        }
+    }
+
+    private void applySystemBarStyle() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+        } else {
+            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            getWindow().getDecorView().setSystemUiVisibility(flags);
         }
     }
 

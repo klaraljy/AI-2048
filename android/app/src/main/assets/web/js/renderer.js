@@ -650,6 +650,27 @@ export class Renderer {
     if (tile) tile.exponent = exponent;
   }
 
+  _fitScore(element) {
+    if (!element) return;
+    const roll = element.parentElement;
+    if (!roll || roll.clientWidth <= 0) return;
+    const available = roll.clientWidth;
+    let size = 24;
+    element.style.fontSize = `${size}px`;
+    while (element.scrollWidth > available && size > 12) {
+      size -= 1;
+      element.style.fontSize = `${size}px`;
+    }
+  }
+
+  _fitScores() {
+    // Fitting one number can change the auto-sized .scores row, so settle both in both orders.
+    this._fitScore(this.bestElement);
+    this._fitScore(this.scoreElement);
+    this._fitScore(this.bestElement);
+    this._fitScore(this.scoreElement);
+  }
+
   /**
    * 分数以**滚轮**方式变化：新数字从下方推上来（变大），或从上方压下来（变小）。
    *
@@ -670,6 +691,7 @@ export class Renderer {
         this._rollNumber(roll, this.scoreElement, score, score > previous ? 'up' : 'down');
       } else {
         this.scoreElement.textContent = String(score);
+        this._fitScores();
       }
     }
 
@@ -693,6 +715,7 @@ export class Renderer {
       return;
     }
     if (best !== previous) this.bestElement.textContent = String(best);
+    this._fitScores();
   }
 
   /**
@@ -713,6 +736,7 @@ export class Renderer {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       target.textContent = String(value);
+      this._fitScores();
       return;
     }
 
@@ -724,6 +748,8 @@ export class Renderer {
     const distance = direction === 'up' ? 100 : -100;
     outgoing.style.transform = `translateY(${-distance}%)`;
     target.textContent = String(value);
+    this._fitScores();
+    outgoing.style.fontSize = target.style.fontSize;
     target.style.transform = `translateY(${distance}%)`;
 
     roll.appendChild(outgoing);
@@ -756,6 +782,7 @@ export class Renderer {
       const node = this.nodes.get(id);
       if (node) this._applyTransform(node, tile.row, tile.col, false);
     }
+    this._fitScores();
   }
 }
 

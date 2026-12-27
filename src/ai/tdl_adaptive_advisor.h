@@ -30,7 +30,7 @@ class TdlAdaptiveAdvisor final : public MoveAdvisor {
  private:
   explicit TdlAdaptiveAdvisor(TdlAdaptiveConfig config) noexcept : config_(config) {}
 
-  TdlAdaptiveConfig config_;
+  [[maybe_unused]] TdlAdaptiveConfig config_;
 };
 
 }  // namespace ai2048::ai

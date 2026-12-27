@@ -59,30 +59,30 @@
       -->
       <div class="controls">
         <!-- 线性图标：三层递增方块 = 难度 -->
-        <label class="ctl" id="ctl-difficulty">
+        <div class="ctl" id="ctl-difficulty" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 19h6v-6H4z" />
             <path d="M10 19h6V9h-6z" />
             <path d="M16 19h4V4h-4z" />
           </svg>
-          <select id="difficulty" aria-label="难度"></select>
-        </label>
+          <select id="difficulty" aria-label="难度" tabindex="-1" aria-hidden="true"></select>
+        </div>
         <!-- 线性图标：大脑 = AI 强度 -->
-        <label class="ctl" id="ctl-strength">
+        <div class="ctl" id="ctl-strength" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5.5a3 3 0 0 0-5.6-1.5A2.8 2.8 0 0 0 4 7.6 2.9 2.9 0 0 0 4.6 13 3 3 0 0 0 8 18.5 2.9 2.9 0 0 0 12 18z" />
             <path d="M12 5.5a3 3 0 0 1 5.6-1.5A2.8 2.8 0 0 1 20 7.6 2.9 2.9 0 0 1 19.4 13 3 3 0 0 1 16 18.5 2.9 2.9 0 0 1 12 18z" />
             <path d="M12 5.5V18" />
           </svg>
-          <select id="strength" aria-label="AI 强度"></select>
-        </label>
+          <select id="strength" aria-label="AI 强度" tabindex="-1" aria-hidden="true"></select>
+        </div>
         <!-- 线性图标：闪电 = AI 速度 -->
-        <label class="ctl" id="ctl-speed">
+        <div class="ctl" id="ctl-speed" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M13 3 5.5 13.5H11L10 21l7.5-10.5H12z" />
           </svg>
-          <select id="speed" aria-label="AI 速度"></select>
-        </label>
+          <select id="speed" aria-label="AI 速度" tabindex="-1" aria-hidden="true"></select>
+        </div>
         <button id="rules" type="button" class="ghost icon-btn" title="规则说明">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v12a1.5 1.5 0 0 0-1.5-1.5H4z" />

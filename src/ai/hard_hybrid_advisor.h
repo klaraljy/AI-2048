@@ -36,7 +36,7 @@ class HardHybridAdvisor final : public MoveAdvisor {
       : policy_(std::move(policy)), config_(config) {}
 
   std::unique_ptr<PolicyExpectimaxAdvisor> policy_;
-  HardHybridConfig config_;
+  [[maybe_unused]] HardHybridConfig config_;
 };
 
 }  // namespace ai2048::ai

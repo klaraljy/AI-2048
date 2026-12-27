@@ -15,7 +15,7 @@
 namespace ai2048::ai {
 namespace {
 
-constexpr std::array<core::Direction, 4> kDirections = {
+[[maybe_unused]] constexpr std::array<core::Direction, 4> kDirections = {
     core::Direction::kUp,
     core::Direction::kRight,
     core::Direction::kDown,

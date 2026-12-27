@@ -61,6 +61,142 @@ function fillSelect(select, options, defaultValue) {
   }
 }
 
+const selectMenus = [];
+
+/** Close any open custom select menu (optionally except one controller). */
+function closeSelectMenus(except) {
+  for (const entry of selectMenus) {
+    if (entry.control !== except) entry.close();
+  }
+}
+
+/**
+ * Replace the platform select popup with a small menu that uses the same dark panel and
+ * accent colors as the game. The native <select> stays in the DOM as the value/state holder,
+ * so existing change handlers and `el.*.value` reads continue to work unchanged.
+ */
+function setupSelectMenu(select) {
+  const control = select ? select.closest('.ctl') : null;
+  if (!control || control.dataset.menuReady === '1') return;
+  control.dataset.menuReady = '1';
+  const menu = document.createElement('div');
+  menu.className = 'ctl-menu';
+  menu.id = `${select.id}-menu`;
+  menu.hidden = true;
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', select.getAttribute('aria-label') || '选项');
+  control.appendChild(menu);
+  let buttons = [];
+
+  const close = () => {
+    menu.hidden = true;
+    control.classList.remove('open');
+    control.setAttribute('aria-expanded', 'false');
+  };
+
+  const choose = (index) => {
+    const option = select.options[index];
+    if (!option) return;
+    close();
+    if (select.value !== option.value) {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    control.focus({ preventScroll: true });
+  };
+
+  const rebuild = () => {
+    menu.replaceChildren();
+    buttons = [];
+    Array.from(select.options).forEach((option, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ctl-option';
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', String(index === select.selectedIndex));
+      button.textContent = option.textContent;
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        choose(index);
+      });
+      menu.appendChild(button);
+      buttons.push(button);
+    });
+  };
+
+  const moveFocus = (step) => {
+    if (buttons.length === 0) return;
+    const current = buttons.indexOf(document.activeElement);
+    const base = current < 0 ? Math.max(select.selectedIndex, 0) : current;
+    const next = Math.min(Math.max(base + step, 0), buttons.length - 1);
+    buttons[next].focus({ preventScroll: true });
+  };
+
+  const open = () => {
+    closeSelectMenus(control);
+    rebuild();
+    menu.hidden = false;
+    control.classList.add('open');
+    control.setAttribute('aria-expanded', 'true');
+    const selected = buttons[Math.max(select.selectedIndex, 0)];
+    if (selected) selected.focus({ preventScroll: true });
+  };
+
+  control.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (menu.hidden) open();
+    else close();
+  });
+  control.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (menu.hidden) open();
+      else moveFocus(event.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && menu.hidden) {
+      event.preventDefault();
+      open();
+    }
+  });
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      control.focus({ preventScroll: true });
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      moveFocus(event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      choose(buttons.indexOf(document.activeElement));
+    } else if (event.key === 'Tab') {
+      close();
+    }
+  });
+  selectMenus.push({ control, close });
+}
+
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('.ctl')) {
+      closeSelectMenus();
+    }
+  },
+  { capture: true }
+);
+
 /**
  * 一次性取齐所有 DOM 元素。
  *
@@ -887,6 +1023,9 @@ async function boot() {
   // 默认强度与难度都取最高档（用户要求：默认最难 + 最强）
   fillSelect(el.strength, strengthOptions(), DEFAULT_STRENGTH);
   fillSelect(el.speed, speedOptions(), 'medium');
+  setupSelectMenu(el.difficulty);
+  setupSelectMenu(el.strength);
+  setupSelectMenu(el.speed);
 
   const requestTimeout = requestTimeoutMs(currentStrength());
   let result;

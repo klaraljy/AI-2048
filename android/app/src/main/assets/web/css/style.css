@@ -249,6 +249,9 @@ body {
   width: 100%;
   max-width: var(--board-size);
   margin-inline: auto;
+  /* Custom dropdown menus are positioned inside .ctl and must paint above the board. */
+  position: relative;
+  z-index: 30;
 }
 
 /* 第二行：五个带文字的按钮。
@@ -291,6 +294,9 @@ body {
   background: rgba(255, 255, 255, 0.16);
   /* 每个下拉框自带的色相；下面的图标、文字、三角全部取自它 */
   color: var(--ctl-color, var(--panel-text));
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* 下拉框里的线性图标：比按钮图标小一号（16 / 1.6），
@@ -318,6 +324,20 @@ body {
   border-right: 4px solid transparent;
   border-top: 5px solid currentColor;
   pointer-events: none;
+  transition: transform 140ms ease;
+}
+
+.ctl.open {
+  z-index: 40;
+}
+
+.ctl.open::after {
+  transform: rotate(180deg);
+}
+
+.ctl:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 2px;
 }
 
 select {
@@ -338,6 +358,8 @@ select {
   appearance: none;
   text-align: center;
   text-align-last: center;
+  /* The custom menu below replaces the platform popup (which ignored option styles). */
+  pointer-events: none;
 }
 
 /* ---------------------------------------------------------------------------
@@ -360,6 +382,66 @@ select option {
 select option:checked {
   background: var(--accent);
   color: #17322e;
+}
+
+/* 统一的自定义下拉菜单：沿用旧 UI 的深棕面板色，不再弹系统白色/蓝色菜单。 */
+.ctl-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow:
+    0 10px 24px rgba(64, 31, 25, 0.32),
+    0 1px 3px rgba(64, 31, 25, 0.3);
+}
+
+.ctl-menu[hidden] {
+  display: none;
+}
+
+.ctl-option {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ctl-option:hover,
+.ctl-option:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ctl-option[aria-selected='true'] {
+  background: var(--accent);
+  color: #17322e;
+}
+
+.ctl-option[aria-selected='true']:hover,
+.ctl-option[aria-selected='true']:focus-visible {
+  background: var(--accent);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1028,6 +1110,8 @@ button.active svg {
   .scores {
     /* ⚠️ flex 子项默认 min-width:auto，会拒绝收缩到内容宽度以下，必须显式清零 */
     min-width: 0;
+    /* Grow into the space left by the title so score fitting never feeds back into box width. */
+    flex: 1 1 0;
   }
 
   .score-box {
@@ -1036,6 +1120,12 @@ button.active svg {
        否则"所有时间"因为有皇冠和更长的字会比"当前的"宽一截（实测 51.6 vs 76.4）。 */
     flex: 1 1 0;
     padding: 4px 8px;
+  }
+
+  .ctl-option {
+    min-height: 38px;
+    padding: 9px 12px;
+    font-size: 14px;
   }
 }
 

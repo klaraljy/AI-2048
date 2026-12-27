@@ -9,13 +9,13 @@
     },
     {
       "path": "css/style.css",
-      "sha256": "26e5844c2c9609ec6df5f776f082df9308f51e8cf8be9bce92f7186d3f0f4f26",
-      "bytes": 37365
+      "sha256": "612893df68c51c11a5194ef7619b813f0d73493d96ce6651228282b4ab5e4695",
+      "bytes": 39331
     },
     {
       "path": "index.html",
-      "sha256": "da674ae79c1bb57acc24aa8e0229ffa1befceff8f18589de27b7f1146a0f1c6d",
-      "bytes": 10357
+      "sha256": "52ece8797adeafcbc94c9b8735449287c0d3df8f3719f251995442fa652dd15a",
+      "bytes": 10663
     },
     {
       "path": "js/celebration.js",
@@ -34,13 +34,13 @@
     },
     {
       "path": "js/main.js",
-      "sha256": "269d77356c835d2a56daf33bf1682f4868c87ff2813d08f6b435bb25d00dbd16",
-      "bytes": 40896
+      "sha256": "4c75e693cd8d947e9adfa556a032de2a2a81775ae5a50181688e51e95a580579",
+      "bytes": 45272
     },
     {
       "path": "js/renderer.js",
-      "sha256": "e21b6b0edf1c2f4f227f9956fc3df0071b3a8cdd879376d8be74d5490f663d6a",
-      "bytes": 30140
+      "sha256": "6014460be6ed797cbe3c4f4ddf665f89c79c94ad242d3cf3d90d2c9d49f420ce",
+      "bytes": 30955
     },
     {
       "path": "js/sound.js",
