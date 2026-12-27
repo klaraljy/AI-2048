@@ -265,3 +265,58 @@ entries:
     evidence_level: E3
     commit: 0f11f05
     timestamp: "2026-12-27T17:26:00+08:00"
+  - id: EVID-025
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both; 68 first-party format/tidy, 59/59 CTest per config, 4 negative self-tests rejected, Android web assets match (log: evidence/kit-check-dropdown-fix.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 2f7db56
+    timestamp: "2026-12-27T17:55:46+08:00"
+  - id: EVID-026
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-024
+    command: 'Chrome CDP Input.dispatchMouseEvent + real keyboard: all three dropdowns open/select/close, click outside closes, menu keys do not move tiles or trigger AI, blocking main.js leaves native selects clickable/focusable/ARIA-visible (pre-fix trace: ui-dropdown-root-cause.log; post-fix: ui-dropdown-mouse-check.log, desktop-ui-dropdown-mouse-fixed.png)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 2f7db56
+    timestamp: "2026-12-27T17:42:18+08:00"
+  - id: EVID-027
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-025
+    command: 'Chrome CDP input regression after input.js exclusion change: real mouse drag moves tiles 2->3, ArrowLeft on body moves 2->3, real mouse AI-next button moves 2->3 with channel=websocket (log: evidence/ui-input-regression.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 2f7db56
+    timestamp: "2026-12-27T17:43:18+08:00"
+  - id: EVID-028
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-026
+    command: 'Android API 35 emulator after upgrade-install: new JS loaded, adb real touch opens/selects/restores all three dropdowns without moving tiles, WebView CDP mouse pointer opens/closes difficulty, large score 24px no clip, mute false->true->false (logs: android-dropdown-touch.log, android-dropdown-mouse-check.log, android-ui-check-dropdown-fix.log; screenshot: android-dropdown-open-after-fix.png)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 2f7db56
+    timestamp: "2026-12-27T17:46:35+08:00"
+  - id: EVID-029
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/android-build.ps1 + apksigner verify; final debug APK 2,169,301 B, SHA256 f79d9ceea0f23e0f3a8fec4e43b9a68921382f4e939291dd2f382c8685db89ff, evidence/AI-2048-2-dropdown-fix-debug.apk; v2 debug signature, 3 ABI, no INTERNET permission'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 2f7db56
+    timestamp: "2026-12-27T17:56:00+08:00"

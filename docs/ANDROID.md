@@ -86,7 +86,7 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   `__ai2048NativeOnMessage`；旧 UI 默认困难+最强、hard Policy AI 单步、撤销、
   hell adversarial AI 单步全部 PASS。日志 `evidence/web-ui-native-bridge-glue-cdp.log`。
 
-### 前端修复后的最终构建
+### 首轮前端修复构建（0f11f05，历史）
 
 - 资源同步：`sync-web-assets.ps1` 同步 11 个 web 资产并写 manifest；
   `android-build.ps1` **BUILD SUCCESSFUL**（Gradle 8.11.1 / AGP 8.7.2，offline，
@@ -102,6 +102,18 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 - 构建告警修正：Android NDK clang 的 `-Werror` 对 bench-only 实验类
   `HardHybridAdvisor` / `TdlAdaptiveAdvisor` 报未使用字段/常量。只给
   `config_`、`kDirections` 加 `[[maybe_unused]]`，不改变生产 AI 路由或行为。
+
+### 下拉点击修复后的最终构建（2f7db56）
+
+- `sync-web-assets.ps1` 同步更新后的 11 个 web 资产；`android-build.ps1` 再次
+  **BUILD SUCCESSFUL**（Gradle 8.11.1 / AGP 8.7.2，offline debug）。本轮只改共用
+  HTML/CSS/JS 与同步资产，Android 原生 Java/C++ 未改。
+- 最终 APK：`android/app/build/outputs/apk/debug/app-debug.apk`，**2,169,301 B**，
+  SHA-256 `f79d9ceea0f23e0f3a8fec4e43b9a68921382f4e939291dd2f382c8685db89ff`；
+  备份到 `evidence/AI-2048-2-dropdown-fix-debug.apk`（首轮
+  `evidence/AI-2048-2-ui-fix-debug.apk` 与更早的 APK 备份均保留）。
+- `apksigner verify --verbose --print-certs`：**Verifies**，v2 debug 签名
+  （`CN=Android Debug`）；包名、版本、ABI 与首轮一致。
 
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
@@ -140,6 +152,21 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   tile 3→4，创建 2 个 oscillator + 1 个 buffer source，`AudioContext.state=running`。
   日志 `evidence/android-audio-probe.log`。模拟器以 `-no-audio` 启动，**没有用人耳
   确认扬声器输出**；上述是实际 WebView 运行期调度证据。
+
+### 下拉真实鼠标修复后的补充回归（2f7db56）
+
+- `adb install -r` 覆盖安装首轮 APK（**Success**）后冷启动，加载到新脚本
+  （三个控件均有 `aria-controls`、选项有稳定 id）。`adb shell input tap` 逐个真实
+  触摸难度/强度/速度：菜单展开、选项列表与原生 `<select>` 一致，选择后值写回并关闭；
+  难度选“地狱”后 `value=hell` 且开始新局，强度/速度选择后恢复原值。触摸菜单期间
+  tile 数保持 2，不触发走子。日志 `evidence/android-dropdown-touch.log`，展开截图
+  `evidence/android-dropdown-open-after-fix.png`。
+- 在 WebView DevTools 中对难度控件派发鼠标指针 press/release：菜单正常打开，点标题
+  外部正常关闭，无运行时异常；证明此前只在桌面真实鼠标暴露的 pointer capture 路径
+  在 Android WebView 也已修复。日志 `evidence/android-dropdown-mouse-check.log`。
+- 覆盖安装后复跑大分数/静音：412 CSS px 视口下 `526044` / `1260444` 仍 24px 无裁切；
+  真实触摸音量按钮 `aria-pressed` false→true→false。日志
+  `evidence/android-ui-check-dropdown-fix.log`。
 
 ## 未完成/未验证（如实）
 

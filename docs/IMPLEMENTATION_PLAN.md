@@ -29,7 +29,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；前端修复后全量门禁日志 `evidence/kit-check-ui-fix.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；前端/下拉修复后全量门禁日志 `evidence/kit-check-dropdown-fix.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
 | AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth6 100 局 103,394.44**（p10 59,884.8、max8192、2048/4096=100/100%），排除 d5 的 30% 低分簇；标准=exact5/最强=exact6。详见 `docs/AI_TUNING.md`。生成规则未改；AI 调优暂停，前端修复/Android 模拟器验证见 M6/M7 |
 | 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建 + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复/Android 模拟器验证已落盘**；59 CTest + Chrome CDP E2E + API 35 模拟器运行；Android 真机/跨端同种子对拍、用户 S5 确认与 M9 交付待做 |
@@ -167,7 +167,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 **前端修复切片（2026-12-27，0f11f05）**：按用户试玩反馈修三处接缝并保留旧视觉：三个下拉改为页面内深棕/青绿自定义菜单（原生 `<select>` 仍作值/状态持有者，change 监听不变）；大分数按容器宽度自动缩字号 + 移动端分数框宽度稳定，不再裁切/挤压；`Android` 壳层补 system bars / cutout inset padding 与深色图标。静音按钮在当前 build 实测可切换，音频节点探针证明静音时走子不创建节点、取消静音后创建；本轮未改静音逻辑，`-no-audio` 模拟器无法验证可听输出。KIT 全量（68 个首方文件 format/tidy、59/59 CTest × 2、4 负例）通过；Chrome CDP + Android API 35 模拟器真实触摸验证，详见 `docs/WEB_UI.md` / `docs/ANDROID.md` 与 `evidence/kit-check-ui-fix.log`。
 
-- 初版验证（历史）：当时 KIT gate **54/54 CTest**、58 首方文件 format/tidy、4 负例 PASS；`MoveTraceTest` 验证轨迹重建/合并主吸收记录，`GameSessionTest` 验证四规则 AI 路由与 `step` 形状。前端修复后的最终门禁见上段与 `evidence/kit-check-ui-fix.log`。
+**下拉真实鼠标修复（2026-12-27，2f7db56）**：用户实机反馈桌面三个下拉全部点不开。真实 Chrome 鼠标事件定位到旧滑动输入层把 `.ctl` 外层误当滑动区，`documentElement` 的 pointer capture 让 `pointerup/click` 落到 `HTML`；首轮 DOM `.click()` 回归没有覆盖真实指针。`input.js` 将 `.ctl` / `.ctl-menu` / `[role=button]` / `[role=listbox]` 排除出滑动与全局游戏键盘；下拉改为渐进增强（HTML 默认保留原生 select 可用，JS 菜单完整初始化后才隐藏 aria/tabindex 并写 `data-menu-ready`，CSS 只在该状态禁用原生 select，三个菜单 try/catch）；补齐 `aria-label` / `aria-controls` / option id / Tab 焦点回收。真实鼠标、键盘、阻断 `main.js` 的原生回退、真实拖拽走子、键盘走子、真实鼠标点 AI 按钮均通过；Android 覆盖安装后三个菜单真实触摸、WebView 鼠标指针、大分数/静音回归通过。日志 `evidence/ui-dropdown-root-cause.log`、`ui-dropdown-mouse-check.log`、`ui-input-regression.log`、`android-dropdown-touch.log`、`android-dropdown-mouse-check.log`、`android-ui-check-dropdown-fix.log`，详见 `docs/WEB_UI.md` / `docs/ANDROID.md`。
+
+- 初版验证（历史）：当时 KIT gate **54/54 CTest**、58 首方文件 format/tidy、4 负例 PASS；`MoveTraceTest` 验证轨迹重建/合并主吸收记录，`GameSessionTest` 验证四规则 AI 路由与 `step` 形状。首轮前端修复门禁见 `evidence/kit-check-ui-fix.log`，下拉补充修复后的最终门禁见 `evidence/kit-check-dropdown-fix.log`。
 - 真实无头 Chrome CDP 驱动**用户原版 UI**：默认困难+最强、键盘合法走子、撤销反向滑动路径、hard Policy AI 单步、hell 键盘走子+撤销+Adversarial AI、切换 normal 后 TDL2048+ expert AI 单步全部 PASS；日志 `evidence/web-ui-old-cdp-smoke.log`，初始截图 `evidence/web-ui-old-1280.png`。
 - 启动器：已复制同一 `ai2048.ico`，创建桌面 `AI-2048-2.lnk`（指向新 `start-ai2048-2.bat`）；无浏览器模式实测 host 启动 + HTTP 资源 200；桌面旧 `AI-2048.lnk` 未动。
 - 限制：断连会显示错误但当前需重新打开启动器/刷新页面重连（未做自动重连）；旧 `ai2048.best` 未迁移到新键（保留）；用户实机试玩/视觉细节验收尚未进行。详细见 `docs/WEB_UI.md`。
@@ -186,7 +188,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - 验证：`aapt2 dump badging`、`apksigner verify`、APK 内 11 个 web 资产与清单一致、JNI 三符号导出；Chrome 假桥注入 `AI2048Native.send` 验证旧 UI 的 NativeHostTransport 粘合（默认困难+最强、hard Policy、undo、hell adversarial AI）PASS；日志 `evidence/web-ui-native-bridge-glue-cdp.log`。**这是桌面模拟桥接，不是 Android 真机/模拟器运行证据。**
 - 初版未完成（历史）：当时 `adb devices` 为空、没有 emulator/system image，故无 Android 运行期证据；已由下段补测，不再把这条当当前状态。TDL2048+ 权重/上游共享内存实现未带入 Android，标准模式明确 `ai_unavailable`，easy/hard/hell 第一方 AI 可用。
 
-**Android 模拟器补测（2026-12-27，0f11f05）**：安装 Android Emulator 37.4.5 + API 35 default x86_64 系统镜像到 `D:\Codex Tools\Android`，创建 AVD `ai2048_test`（AVD 数据最终放在 `D:\Codex Tools\Android\avd`）。最终 debug APK **2,169,301 B / SHA256 `3c4a807f…b2d397`**；在 Android 15 / API 35 / WebView 124 上实际 `adb install`、冷启动、离线加载本地资产、真实触摸下拉（选地狱写回）、大分数自适应（412 CSS px、24px、无裁切）、原生 AI 单步（`aiChannel=native`）全部通过；修复前状态栏压标题的截图与修复后截图对照在 `evidence/android-ui-before.png` / `android-ui-final.png`。静音真实触摸 + AudioContext 音频节点探针通过（静音走子 0 节点，取消静音 2 oscillator + 1 buffer，state=running）。仍缺：Android 真机、armeabi/arm64 实机运行、Android vs Windows 同种子逐局对拍、可听声音确认（模拟器 `-no-audio`）。日志 `evidence/kit-check-ui-fix.log`、`ui-fix-check.log`、`android-ui-check.log`、`android-audio-probe.log`。详见 `docs/ANDROID.md`。
+**Android 模拟器补测（2026-12-27，0f11f05）**：安装 Android Emulator 37.4.5 + API 35 default x86_64 系统镜像到 `D:\Codex Tools\Android`，创建 AVD `ai2048_test`（AVD 数据最终放在 `D:\Codex Tools\Android\avd`）。首轮 debug APK **2,169,301 B / SHA256 `3c4a807f…b2d397`**；在 Android 15 / API 35 / WebView 124 上实际 `adb install`、冷启动、离线加载本地资产、真实触摸下拉（选地狱写回）、大分数自适应（412 CSS px、24px、无裁切）、原生 AI 单步（`aiChannel=native`）全部通过；修复前状态栏压标题的截图与修复后截图对照在 `evidence/android-ui-before.png` / `android-ui-final.png`。静音真实触摸 + AudioContext 音频节点探针通过（静音走子 0 节点，取消静音 2 oscillator + 1 buffer，state=running）。仍缺：Android 真机、armeabi/arm64 实机运行、Android vs Windows 同种子逐局对拍、可听声音确认（模拟器 `-no-audio`）。日志 `evidence/kit-check-ui-fix.log`、`ui-fix-check.log`、`android-ui-check.log`、`android-audio-probe.log`。详见 `docs/ANDROID.md`。
+
+**下拉真实鼠标修复补测（2026-12-27，2f7db56）**：同步资产后重建，最终 debug APK **2,169,301 B / SHA256 `f79d9ceea0f23e0f3a8fec4e43b9a68921382f4e939291dd2f382c8685db89ff`**，备份 `evidence/AI-2048-2-dropdown-fix-debug.apk`。`adb install -r` 从首轮 APK 覆盖安装后加载到新脚本（三控件有 `aria-controls`、选项有 id）：真实 `adb input tap` 逐个打开难度/强度/速度并选择/恢复，菜单期间 tile 不误动；WebView CDP 鼠标指针 press/release 也能开合且点外部关闭；大分数 24px 无裁切、真实触摸静音 false→true→false。日志 `evidence/android-dropdown-touch.log`、`android-dropdown-mouse-check.log`、`android-ui-check-dropdown-fix.log`，截图 `evidence/android-dropdown-open-after-fix.png`。详见 `docs/ANDROID.md`。
 
 1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
 2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
@@ -194,7 +198,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M8 S5 全量验证
 
-**进度（2026-12-27，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..023，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（24 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59（前端修复后）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP、Android API 35 模拟器安装/启动/真实触摸/native AI、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无 Android 真机/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
+**进度（2026-12-27，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..026，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（29 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59（下拉修复后）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 35 模拟器覆盖安装/真实触摸/WebView 鼠标指针/native AI、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无 Android 真机/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
 
 - 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
 - 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。

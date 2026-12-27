@@ -91,8 +91,9 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 
 - **统一自定义下拉**：旧页面三个 `.ctl` 原本是包住原生 `<select>` 的 `<label>`，弹出的
   系统白色/蓝色菜单不受页面样式控制。现改为 `div.ctl[role=button][aria-haspopup=listbox]`
-  （可键盘聚焦）；原生 `<select>` 仍在 DOM 里作为值与状态的唯一持有者，但设为
-  `tabindex=-1` / `aria-hidden=true` / `pointer-events:none`，不再弹平台菜单。
+  （可键盘聚焦）；原生 `<select>` 仍在 DOM 里作为值与状态的唯一持有者。HTML 默认不隐藏、
+  不禁用它；只有 `setupSelectMenu` 完整初始化后才设置 `tabindex=-1` / `aria-hidden=true` /
+  `data-menu-ready=1`，CSS 也只在此时禁用原生 select，保证脚本失败时仍可操作。
   `main.js` 的 `setupSelectMenu` 用 `<option>` 生成 `.ctl-menu` 按钮列表：支持鼠标/
   触摸、Enter/Space 展开、上下键移动、Enter/Space 选中、Escape/Tab 关闭、点外部关闭；
   选中后写回 `select.value` 并派发原生 `change`，难度/强度/速度既有监听无需改动。
@@ -114,7 +115,7 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 - 其余旧 UI 交互未重做；本轮审查与回归覆盖下拉、分数、音量、键盘/触控、AI 单步、
   Android 启动与离线资产。
 
-### 验证结果
+### 首轮验证结果（0f11f05）
 
 - KIT 全量门禁（2026-12-27，commit `0f11f05`）：`both` 配置构建/测试通过、Debug 与
   Release 各 **59/59 CTest**、68 个首方文件 format/tidy、4 个负例全部被拒，退出码 0；
@@ -131,11 +132,56 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
   `evidence/android-ui-dropdown-open.png`。无窗口 `-no-audio` 模拟器**未做可听声音
   确认**。
 
+### 真实鼠标回归后的补充修复（2f7db56）
+
+用户实机反馈桌面三个下拉全部点不开。用真实 Chrome 鼠标事件（CDP
+`Input.dispatchMouseEvent`）复现出的链路是：
+
+1. 自定义菜单成功后，原生 `<select>` 是 `pointer-events:none`，鼠标按下实际命中
+   外层 `.ctl`；
+2. 旧版滑动输入层 `web/js/input.js` 的 `SWIPE_EXCLUDED` 只排除了 `button` /
+   `select` 等内部元素，没有排除外层 `.ctl`；
+3. `document` 的 pointerdown 处理器因此把指针捕获到 `documentElement`，
+   `pointerup` / `click` 的 target 变成 `HTML`，菜单的 `click` 监听根本收不到事件。
+
+首轮 Chrome 回归用 DOM `.click()`、Android 用触摸作为输入，因此漏掉了桌面真实鼠标
+路径；这是上一轮验证的缺口，不是缓存或样式问题。修复前日志：
+`evidence/ui-dropdown-root-cause.log`。
+
+- **输入层规范化**：`SWIPE_EXCLUDED` 增加整个 `.ctl`、`.ctl-menu`、
+  `[role="button"]`、`[role="listbox"]`；全局滑动不再碰下拉控件区域。键盘层同样忽略
+  自定义下拉/选项里的按键，并跳过已 `defaultPrevented` 的事件，方向键、Space、Enter、
+  Escape、R、U 等不会在操作菜单时同时走子、重开、撤销或触发 AI 单步。
+- **渐进增强**：HTML 里的原生 `<select>` 不再预先写 `tabindex=-1` / `aria-hidden`；
+  菜单节点、选项和监听器全部建立成功后，才隐藏原生控件并写 `data-menu-ready=1`。
+  CSS 只对 `.ctl[data-menu-ready='1'] > select` 设 `pointer-events:none`。三个菜单各自
+  `try/catch` 初始化，某一个失败不会中断 `boot()`，也不影响原生 select 的鼠标、键盘、
+  读屏使用。
+- **可访问性补齐**：外层按钮补 `aria-label` 与 `aria-controls`，选项有稳定 id 并在
+  方向键导航时接收焦点，Tab/Escape 关闭后把焦点还给外层控件。
+- **真实指针回归**：`evidence/ui-dropdown-mouse-check.log` 用真实鼠标逐个点开难度/
+  强度/速度并选择、点外部关闭；用真实 Enter/ArrowDown/Enter 完成键盘选择，期间
+  棋盘与分数不变；再用 Space/Escape 确认不会触发全局 AI 单步。阻断 `main.js` 模拟
+  脚本未初始化时，三个原生 select 均为 `pointer-events:auto`、`tabIndex=0`、未
+  `aria-hidden`，命中目标为 `<select>` 本身。桌面展开截图：
+  `evidence/desktop-ui-dropdown-mouse-fixed.png`。
+- **输入层不回退**：`evidence/ui-input-regression.log` 验证真实鼠标拖拽走子、焦点在
+  body 时 ArrowLeft 走子、真实鼠标点“AI下一步”仍正常。
+- **Android 同步回归**：最终 APK 覆盖安装到 API 35 模拟器后，真实 `adb input tap`
+  能打开三个下拉并选择/恢复值，WebView 的鼠标指针事件也能开合菜单；大分数与静音
+  回归通过。日志 `evidence/android-dropdown-touch.log`、
+  `evidence/android-dropdown-mouse-check.log`、
+  `evidence/android-ui-check-dropdown-fix.log`，截图
+  `evidence/android-dropdown-open-after-fix.png`。
+- KIT 全量门禁（commit `2f7db56`）：Debug/Release 各 **59/59 CTest**、68 个首方文件
+  format/tidy、4 个负例全部被拒、Android 资源同步一致，退出码 0；日志
+  `evidence/kit-check-dropdown-fix.log`。
+
 ## 已知边界
 
 - 刷新网页会开新局；最高分和设置沿用旧 UI 行为（最高分按 ruleset 新 key 保存）。
 - 断连时旧 `#notice` 显示明确错误；当前需要重新打开启动器/刷新页面重连，未做自动重连。
-- 本轮下拉/大分数/Android 顶栏已自动验证，但仍需用户在自己设备上确认视觉与手感；
+- 本轮下拉（含真实鼠标/键盘与原生回退）/大分数/Android 顶栏已自动验证，但仍需用户在自己设备上确认视觉与手感；
   可听声音未验证，静音逻辑本轮未复现问题也未改动。
 - Android 已在 x86_64 API 35 模拟器运行；还没有 Android 真机、arm64/armeabi 实机
   运行或 Android 对 Windows 的同种子逐局对拍证据。
