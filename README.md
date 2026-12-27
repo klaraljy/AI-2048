@@ -7,6 +7,23 @@
 离线应用。项目关心的是**可复现的算法改进**：固定种子集、固定规则集、可比较的指标和
 可重复的工程门禁，而不是只展示某一局的最高分。
 
+## 我的最高分
+
+> 玩家实机记录截图，仅用于展示成绩与界面；算法强弱仍以固定种子基准和证据台账为准。
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/images/high-score-easy-526044.jpg" width="400" alt="简单模式历史最高分 526,044 的实机截图"><br>
+      <sub>我的最高分：<strong>526,044</strong>（截图当前难度：简单）</sub>
+    </td>
+    <td align="center">
+      <img src="docs/images/high-score-hell-155640.jpg" width="400" alt="地狱模式历史最高分 155,640 的实机截图"><br>
+      <sub>地狱模式最高：<strong>155,640</strong></sub>
+    </td>
+  </tr>
+</table>
+
 ## 界面预览
 
 <table>
