@@ -61,14 +61,26 @@ const SWIPE_THRESHOLD = 12;
 const SWIPE_EXCLUDED =
   'button, select, input, textarea, a, .modal, .overlay, .ctl, .ctl-menu, [role="button"], [role="listbox"]';
 
-/** 事件是否发生在不该接管滑动的元素上（点下去时判断一次即可）。 */
-function isExcludedTarget(target) {
+/** 全局游戏按键在这些区域内失效：下拉按钮、菜单与选项各有自己的键盘操作。 */
+const KEYBOARD_EXCLUDED = '.ctl, .ctl-menu, [role="button"], [role="listbox"], [role="option"]';
+
+function closestMatches(target, selector) {
   if (!target || typeof target.closest !== 'function') return false;
   try {
-    return target.closest(SWIPE_EXCLUDED) !== null;
+    return target.closest(selector) !== null;
   } catch {
     return false;
   }
+}
+
+/** 事件是否发生在不该接管滑动的元素上（点下去时判断一次即可）。 */
+export function isSwipeExcludedTarget(target) {
+  return closestMatches(target, SWIPE_EXCLUDED);
+}
+
+/** 键盘事件是否来自自定义下拉控件（不能再触发全局游戏按键）。 */
+export function isKeyboardExcludedTarget(target) {
+  return closestMatches(target, KEYBOARD_EXCLUDED);
 }
 
 export class Input {
@@ -134,13 +146,7 @@ export class Input {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) return;
       // 自定义下拉有自己的一组键盘操作（方向键/Enter/Space/Escape）；它的按键
       // 不能再被全局游戏输入当成走子、重开或空格 AI 单步。
-      if (
-        target &&
-        typeof target.closest === 'function' &&
-        target.closest('.ctl, .ctl-menu, [role="button"], [role="listbox"], [role="option"]')
-      ) {
-        return;
-      }
+      if (isKeyboardExcludedTarget(target)) return;
       if (event.defaultPrevented) return;
 
       this._fireUnlock();
@@ -186,7 +192,7 @@ export class Input {
     document.addEventListener('pointerdown', (event) => {
       this._fireUnlock();
       if (this._pointerId !== null) return; // 已经在跟一个指针了
-      if (isExcludedTarget(event.target)) return; // 按钮/下拉框/弹窗：不接管
+      if (isSwipeExcludedTarget(event.target)) return; // 按钮/下拉框/弹窗：不接管
       this._pointerId = event.pointerId;
       this._startX = event.clientX;
       this._startY = event.clientY;

@@ -29,18 +29,23 @@
     },
     {
       "path": "js/input.js",
-      "sha256": "9199a758d810685e8932c9b3198c9c1b04c5de28b83207eee8ac5f8acd7b800b",
-      "bytes": 10380
+      "sha256": "58a666027998d42462e13b8a0b7b5de4777804c32ddecd7137684ef38e88b835",
+      "bytes": 10746
     },
     {
       "path": "js/main.js",
-      "sha256": "c3e1e075db08a67909df50a6525c8b6b279696ace1f9c2cf6b3205f0a0ed9e2b",
-      "bytes": 45947
+      "sha256": "722860795a0b951ba9a68192a916f08591c84e52c50fef3a4f76f1b9b6c3284d",
+      "bytes": 41325
     },
     {
       "path": "js/renderer.js",
       "sha256": "6014460be6ed797cbe3c4f4ddf665f89c79c94ad242d3cf3d90d2c9d49f420ce",
       "bytes": 30955
+    },
+    {
+      "path": "js/select-menu.js",
+      "sha256": "d615f35b06e989c97d39884f7343f331ca247230c28197e2fd5917de9c26a0ef",
+      "bytes": 5807
     },
     {
       "path": "js/sound.js",

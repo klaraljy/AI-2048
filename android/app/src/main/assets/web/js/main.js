@@ -1,16 +1,18 @@
 // 装配层：把引擎、渲染、输入、音效、传输层接起来。
 //
 // 分工：
-//   game.js      规则（与 C++ 引擎逐位一致，由 tests/parity.test.mjs 保证）
+//   transport.js 对局/AI 状态来源（桌面连 C++ host，Android 走原生桥）
 //   renderer.js  渲染与动画
 //   input.js     键盘 / 触屏 / 输入锁
+//   select-menu.js 自定义下拉菜单
 //   sound.js     音效（WebAudio 合成）
-//   transport.js AI 决策来源（引擎 或 本地降级）
+//   celebration.js 胜利烟花
 //
 // 这个文件只管**编排**，不实现上面任何一层的逻辑。
 
 import { Renderer } from './renderer.js';
 import { Input, DIRECTION } from './input.js';
+import { installSelectMenuDismiss, setupSelectMenu } from './select-menu.js';
 import { Sound } from './sound.js';
 import { Celebration } from './celebration.js';
 import { createTransport } from './transport.js';
@@ -61,151 +63,7 @@ function fillSelect(select, options, defaultValue) {
   }
 }
 
-const selectMenus = [];
-
-/** Close any open custom select menu (optionally except one controller). */
-function closeSelectMenus(except) {
-  for (const entry of selectMenus) {
-    if (entry.control !== except) entry.close();
-  }
-}
-
-/**
- * Replace the platform select popup with a small menu that uses the same dark panel and
- * accent colors as the game. The native <select> stays in the DOM as the value/state holder,
- * so existing change handlers and `el.*.value` reads continue to work unchanged.
- */
-function setupSelectMenu(select) {
-  const control = select ? select.closest('.ctl') : null;
-  if (!control || control.dataset.menuReady === '1') return;
-  const menu = document.createElement('div');
-  menu.className = 'ctl-menu';
-  menu.id = `${select.id}-menu`;
-  menu.hidden = true;
-  menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', select.getAttribute('aria-label') || '选项');
-  if (!control.hasAttribute('aria-label')) {
-    control.setAttribute('aria-label', select.getAttribute('aria-label') || '选项');
-  }
-  control.setAttribute('aria-controls', menu.id);
-  control.appendChild(menu);
-  let buttons = [];
-
-  const close = () => {
-    menu.hidden = true;
-    control.classList.remove('open');
-    control.setAttribute('aria-expanded', 'false');
-  };
-
-  const choose = (index) => {
-    const option = select.options[index];
-    if (!option) return;
-    close();
-    if (select.value !== option.value) {
-      select.value = option.value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    control.focus({ preventScroll: true });
-  };
-
-  const rebuild = () => {
-    menu.replaceChildren();
-    buttons = [];
-    Array.from(select.options).forEach((option, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ctl-option';
-      button.id = `${menu.id}-option-${index}`;
-      button.tabIndex = -1;
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', String(index === select.selectedIndex));
-      button.textContent = option.textContent;
-      button.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        choose(index);
-      });
-      menu.appendChild(button);
-      buttons.push(button);
-    });
-  };
-
-  const moveFocus = (step) => {
-    if (buttons.length === 0) return;
-    const current = buttons.indexOf(document.activeElement);
-    const base = current < 0 ? Math.max(select.selectedIndex, 0) : current;
-    const next = Math.min(Math.max(base + step, 0), buttons.length - 1);
-    buttons[next].focus({ preventScroll: true });
-  };
-
-  const open = () => {
-    closeSelectMenus(control);
-    rebuild();
-    menu.hidden = false;
-    control.classList.add('open');
-    control.setAttribute('aria-expanded', 'true');
-    const selected = buttons[Math.max(select.selectedIndex, 0)];
-    if (selected) selected.focus({ preventScroll: true });
-  };
-
-  control.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (menu.hidden) open();
-    else close();
-  });
-  control.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !menu.hidden) {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (menu.hidden) open();
-      else moveFocus(event.key === 'ArrowDown' ? 1 : -1);
-      return;
-    }
-    if ((event.key === 'Enter' || event.key === ' ') && menu.hidden) {
-      event.preventDefault();
-      open();
-    }
-  });
-  menu.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      control.focus({ preventScroll: true });
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      event.stopPropagation();
-      moveFocus(event.key === 'ArrowDown' ? 1 : -1);
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      event.stopPropagation();
-      choose(buttons.indexOf(document.activeElement));
-    } else if (event.key === 'Tab') {
-      close();
-      control.focus({ preventScroll: true });
-    }
-  });
-  selectMenus.push({ control, close });
-  // Set last: if any initialization above throws, the native select stays clickable.
-  select.tabIndex = -1;
-  select.setAttribute('aria-hidden', 'true');
-  control.dataset.menuReady = '1';
-}
-
-document.addEventListener(
-  'pointerdown',
-  (event) => {
-    if (!(event.target instanceof Element) || !event.target.closest('.ctl')) {
-      closeSelectMenus();
-    }
-  },
-  { capture: true }
-);
+installSelectMenuDismiss(document);
 
 /**
  * 一次性取齐所有 DOM 元素。

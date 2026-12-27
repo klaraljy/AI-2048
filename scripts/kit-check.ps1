@@ -13,6 +13,7 @@ $tools = [ordered]@{
   clangFormat = 'D:\Codex Tools\LLVM\bin\clang-format.exe'
   clangTidy   = 'D:\Codex Tools\LLVM\bin\clang-tidy.exe'
   gxx         = 'D:\Codex Tools\Tools\mingw1310_64\bin\g++.exe'
+  node        = 'F:\Program Files\nodejs\node.exe'
 }
 
 foreach ($entry in $tools.GetEnumerator()) {
@@ -69,6 +70,7 @@ try {
   Invoke-Checked $tools.gxx @('--version') 'g++ --version'
   Invoke-Checked $tools.clangFormat @('--version') 'clang-format --version'
   Invoke-Checked $tools.clangTidy @('--version') 'clang-tidy --version'
+  Invoke-Checked $tools.node @('--version') 'node --version'
 
   $sources = Get-FirstPartySources
   if ($sources.Count -eq 0) {
@@ -86,6 +88,12 @@ try {
   & (Join-Path $PSScriptRoot 'sync-web-assets.ps1') -Check
   if ($LASTEXITCODE -ne 0) {
     throw 'Android web assets are out of sync with web/'
+  }
+
+  Write-Host '=== KIT gate: frontend syntax / Node tests ==='
+  & (Join-Path $PSScriptRoot 'web-check.ps1') -Node $tools.node
+  if ($LASTEXITCODE -ne 0) {
+    throw 'Frontend web checks failed'
   }
 
   $presets = if ($Config -eq 'both') { @('windows-debug', 'windows-release') } else { @($Config) }
