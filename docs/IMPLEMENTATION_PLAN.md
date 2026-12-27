@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **48/48**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m6.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **54/54**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m6b.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1~M5 核心 + M6 Windows host/protocol/web UI 初版已落盘**；48 CTest + Chrome CDP E2E；M6 用户试玩/动画验收、Android、S5/S6 待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版网页 UI 接入新 C++ host 已落盘**；54 CTest + 真实 Chrome CDP E2E；Android WIP（按用户要求先完成 M6）、S5/S6 待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -156,12 +156,12 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M6 Windows 网页 UI 升级
 
-**进度（2026-12-27）**：`src/protocol`（JSON 请求解析、snapshot/response 序列化）、`src/host/main.cpp`（loopback HTTP 静态 + RFC6455 WebSocket、每连接线程、Async AI worker/取消、状态共享 session）、`web/{index.html,styles.css,app.js}`（无第三方运行时、规则只在 core）已落盘；提交 `53f7d55`。48 CTest 全过（新增 4 个 protocol 测试）；KIT gate 54 首方文件 PASS。
+**进度（2026-12-27，用户纠正后重做）**：删除自造 UI，改用用户旧项目原版网页 UI：`index.html`、`style.css`、`renderer.js`、`input.js`、`sound.js`、`celebration.js`、鼓声素材原样保留；只改 `main.js` 状态胶水、`transport.js`、`config.js`，没有把旧 `game.js` / `rng.js` 带入新前端（JS 规则回退已移除）。`src/core` 新增 `MoveTileTrace`，host `move` 返回与旧 `Game.step()` 同形状的 `step`（含 `moves/spawn/gained`），旧 `renderer.animateMove`/`animateUndo` 原样消费；`GameSession` 提取为共享 host/session。旧默认值保留：困难 + 最强、速度中等；最高分改用按 ruleset 的新 key，旧 `ai2048.best` 原样保留不混。
 
-- 页面：四难度、分数/最高分按 ruleset 分开 localStorage、设置保存、键盘/WASD/hjkl/滑动/方向按钮、新游戏、AI 提示、自动演示可暂停、断线重连、音效、hell 也显示撤销按钮。
-- host：HTTP `/`、`/app.js`、`/styles.css`；WS 操作 `new_game/move/undo/state/list_rulesets/ai_move/cancel_ai`；AI 在 worker 线程，`state_seq`/generation 失效返回 `stale_ai`。
-- 实测：`scripts/web-smoke.ps1` 全 PASS（标准/简单/地狱、move/undo、TDL/easy/hell AI 路径、错误码）；真实 TDL 权重经 host `ai_move -> tdl2048+2p`；无头 Chrome CDP 点击方向/撤销/AI 提示/难度切换全 PASS，截图 `web-ui-1280.png`。
-- 限制（如实）：进行中棋盘刷新后不保留（仅最高分/设置保留）；撤销为闪烁/缩放反馈而非旧 UI 的逐格反向滑动；UI 无 seed 输入框；用户实机试玩与视觉细节验收未进行。详细协议/运行方式见 `docs/WEB_UI.md`。
+- 验证：KIT gate **54/54 CTest**、58 首方文件 format/tidy、4 负例 PASS；`MoveTraceTest` 验证轨迹重建/合并主吸收记录，`GameSessionTest` 验证四规则 AI 路由与 `step` 形状。
+- 真实无头 Chrome CDP 驱动**用户原版 UI**：默认困难+最强、键盘合法走子、撤销反向滑动路径、hard Policy AI 单步、hell 键盘走子+撤销+Adversarial AI、切换 normal 后 TDL2048+ expert AI 单步全部 PASS；日志 `evidence/web-ui-old-cdp-smoke.log`，初始截图 `evidence/web-ui-old-1280.png`。
+- 启动器：已复制同一 `ai2048.ico`，创建桌面 `AI-2048-2.lnk`（指向新 `start-ai2048-2.bat`）；无浏览器模式实测 host 启动 + HTTP 资源 200；桌面旧 `AI-2048.lnk` 未动。
+- 限制：断连会显示错误但当前需重新打开启动器/刷新页面重连（未做自动重连）；旧 `ai2048.best` 未迁移到新键（保留）；用户实机试玩/视觉细节验收尚未进行。详细见 `docs/WEB_UI.md`。
 
 1. `src/protocol`: 传输无关 DTO + JSON codec（new_game/move/undo/state/ai_move/cancel_ai/list_rulesets）；版本化。
 2. `src/host`: loopback HTTP 静态资源 + WebSocket；`GameSession` 单写者；AI 工作线程+state_seq 取消；错误映射；不暴露远程。
@@ -239,6 +239,6 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [ ] M3 bench CLI（100 局决策/1000 局确认）
 - [ ] M4 easy/hard H2 + PolicyExpectimax（实现/单测/100 局基准完成；待用户试玩验收）
 - [x] M5 hell 生成 + minimax AI（核心/测试/100 局基准；UI 端撤销与记录待 M6）
-- [ ] M6 Windows 网页端（host/protocol/UI 初版与自动化 E2E 完成；待用户实机试玩、逐格反向动画等体验验收）
+- [x] M6 Windows 网页端（用户原版 UI/动画/音效保留，接新 C++ host；自动化 E2E 通过，待用户实机试玩反馈）
 - [ ] M7 Android 升级
 - [ ] M8/M9 S5/S6
