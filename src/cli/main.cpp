@@ -52,7 +52,7 @@ constexpr int kDefaultAdaptiveBaseDepth = 3;
 constexpr int kHybridPolicyDepth = 2;
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
-constexpr int kMaxExactDepthPly = 5;
+constexpr int kMaxExactDepthPly = 7;
 constexpr std::size_t kDefaultThreads = 1;
 constexpr std::size_t kMaxThreads = 64;
 constexpr double kBytesPerMiB = 1048576.0;
@@ -87,7 +87,7 @@ void PrintUsage(std::ostream& out) {
   out << "\n";
   out << "AI/ruleset: tdl & baseline -> std-v1; policy -> std-v1/easy-v1/hard-mix-v1;\n";
   out << "            adversarial -> hell-v1 (minimax, depth 1..3); exact -> hell-v1\n";
-  out << "            (real deterministic spawner lookahead, depth 1..5); default depth 1.\n";
+  out << "            (real deterministic spawner lookahead, depth 1..7); default depth 1.\n";
   out << "            --paired-baseline requires --ai tdl --ruleset std-v1\n";
   out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
   out << "            --paired-greedy adds a greedy heuristic arm for --ai adversarial hell-v1.\n";

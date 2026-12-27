@@ -13,7 +13,7 @@ namespace ai2048::ai {
 namespace {
 
 constexpr int kMinDepthPly = 1;
-constexpr int kMaxDepthPly = 5;
+constexpr int kMaxDepthPly = 7;
 constexpr double kTerminalValue = -1.0e30;
 constexpr std::array<core::Direction, 4> kDirections = {
     core::Direction::kUp,
@@ -59,7 +59,7 @@ constexpr std::array<core::Direction, 4> kDirections = {
 std::optional<HellExactAdvisor> HellExactAdvisor::Create(int depth_ply, std::string* error) {
   if (depth_ply < kMinDepthPly || depth_ply > kMaxDepthPly) {
     if (error != nullptr) {
-      *error = "HellExactAdvisor depth must be in [1, 5] player moves";
+      *error = "HellExactAdvisor depth must be in [1, 7] player moves";
     }
     return std::nullopt;
   }

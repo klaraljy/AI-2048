@@ -94,11 +94,11 @@ TEST(GameSessionTest, HellStrongStrengthUsesExactSpawnerLookahead) {
   const std::string standard =
       session.HandleBlocking(MakeRequest(2, "ai_move", R"({"strength":"standard"})"));
   EXPECT_NE(standard.find(R"("ok":true)"), std::string::npos);
-  EXPECT_NE(standard.find("hell-exact-spawner-4"), std::string::npos);
+  EXPECT_NE(standard.find("hell-exact-spawner-5"), std::string::npos);
   const std::string expert =
       session.HandleBlocking(MakeRequest(3, "ai_move", R"({"strength":"expert"})"));
   EXPECT_NE(expert.find(R"("ok":true)"), std::string::npos);
-  EXPECT_NE(expert.find("hell-exact-spawner-5"), std::string::npos);
+  EXPECT_NE(expert.find("hell-exact-spawner-6"), std::string::npos);
 }
 
 }  // namespace

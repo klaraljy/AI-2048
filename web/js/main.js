@@ -587,7 +587,7 @@ function rulesHtml() {
     （简单 1/2 层、困难最强 3 层，沿用上游标准概率模型）；缺权重时回退第一方
     PolicyExpectimax（按当前 ruleset 的真实生成权重枚举）。地狱入门/普通使用独立
     AdversarialAdvisor minimax；中等/最强使用 HellExactAdvisor，按实际确定性
-    AdversarialSpawner 深搜 4/5 步。两者都不借用 TDL 的随机期望；地狱生成规则仍使用
+    AdversarialSpawner 深搜 5/6 步。两者都不借用 TDL 的随机期望；地狱生成规则仍使用
     冻结的第一方评估。
   </p>
   <p class="rule-note">

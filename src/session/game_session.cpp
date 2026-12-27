@@ -32,8 +32,8 @@ constexpr int kTdlDepthStrong = 4;
 constexpr int kPolicyDepthNormal = 1;
 constexpr int kPolicyDepthStrong = 2;
 constexpr int kHardExpertDepth = 3;
-constexpr int kExactHellStandardDepth = 4;
-constexpr int kExactHellStrongDepth = 5;
+constexpr int kExactHellStandardDepth = 5;
+constexpr int kExactHellStrongDepth = 6;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
 

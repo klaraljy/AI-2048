@@ -14,7 +14,8 @@ TEST(HellExactAdvisorTest, RejectsUnsupportedDepth) {
   std::string error;
   EXPECT_FALSE(HellExactAdvisor::Create(0, &error).has_value());
   EXPECT_FALSE(error.empty());
-  EXPECT_FALSE(HellExactAdvisor::Create(6, nullptr).has_value());
+  EXPECT_TRUE(HellExactAdvisor::Create(6, nullptr).has_value());
+  EXPECT_FALSE(HellExactAdvisor::Create(8, nullptr).has_value());
 }
 
 TEST(HellExactAdvisorTest, SuggestsLegalDeterministicMoves) {

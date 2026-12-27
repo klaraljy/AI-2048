@@ -19,13 +19,13 @@ export const STRENGTH = {
     label: '中等',
     depth: 3,
     strength: 'standard',
-    note: '标准为 TDL2048+ 3-ply；简单/困难为 TDL 2-ply（缺权重回退 depth2）；地狱为精确生成器深搜 depth4',
+    note: '标准为 TDL2048+ 3-ply；简单/困难为 TDL 2-ply（缺权重回退 depth2）；地狱为精确生成器深搜 depth5',
   },
   expert: {
     label: '最强',
     depth: 4,
     strength: 'expert',
-    note: '标准为 TDL2048+ 4-ply；简单为 TDL 2-ply、困难为 TDL 3-ply（缺权重回退 depth2/3）；地狱为精确生成器深搜 depth5',
+    note: '标准为 TDL2048+ 4-ply；简单为 TDL 2-ply、困难为 TDL 3-ply（缺权重回退 depth2/3）；地狱为精确生成器深搜 depth6',
   },
 };
 
