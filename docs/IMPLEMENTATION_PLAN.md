@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **54/54**、clang-format/clang-tidy、4 个负例自测 PASS；日志 `evidence/kit-check-m6b.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **54/54**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-m7.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| 产品代码 | **M1~M5 核心 + M6 用户原版网页 UI 接入新 C++ host 已落盘**；54 CTest + 真实 Chrome CDP E2E；Android WIP（按用户要求先完成 M6）、S5/S6 待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建已落盘**；54 CTest + Chrome CDP E2E + debug APK；Android 设备运行/JNI 对拍待补，S5/S6 待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -171,6 +171,12 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 ### M7 Android 升级
 
+**进度（2026-12-27）**：`android/` 已实现并实际构建 debug APK（Gradle 8.11.1 + AGP 8.7.2 + NDK 29，离线成功）。`MainActivity` 用系统 `Activity`/WebView，自定义 `shouldInterceptRequest` 把 `assets/web/` 映射到本地 HTTPS 虚拟源；`NativeBridge` 只暴露 `send(requestJson)` + `__ai2048NativeOnMessage`；JNI `nativeCreate/nativeRequest/nativeDestroy` 用 shared_ptr 句柄表调用与桌面共用的 `GameSession::HandleBlocking`。`web/js/transport.js` 自动探测 `window.AI2048Native` 走 `NativeHostTransport`（无 AndroidX 依赖，无 JS 规则）。资源同步 `scripts/sync-web-assets.ps1` 递归复制 `web/` 11 个文件并生成 SHA256 清单，已纳入 KIT gate；已验证 `android-build.ps1` 可重建。
+
+- 产物：`android/app/build/outputs/apk/debug/app-debug.apk`（2,098,437 B，SHA256 `1dcfa14b88dfd7dca12aa0c5304b80ae2a194594a9fdc5d5bf0ed477d563fa6c`，包名 `com.ai2048.workbench`、minSdk 24/target 35、arm64-v8a/armeabi-v7a/x86_64、debug v2 签名）；备份 `evidence/AI-2048-2-debug.apk`。
+- 验证：`aapt2 dump badging`、`apksigner verify`、APK 内 11 个 web 资产与清单一致、JNI 三符号导出；Chrome 假桥注入 `AI2048Native.send` 验证旧 UI 的 NativeHostTransport 粘合（默认困难+最强、hard Policy、undo、hell adversarial AI）PASS；日志 `evidence/web-ui-native-bridge-glue-cdp.log`。**这是桌面模拟桥接，不是 Android 真机/模拟器运行证据。**
+- 未完成（必须如实）：`adb devices` 为空；本机没有 emulator/system image，CPU 虚拟化扩展未暴露，无 Android 运行期证据。AC-007 仍需设备/模拟器上的安装、离线运行、触屏/核心功能、JNI vs 桌面同种子对拍。TDL2048+ 权重/上游共享内存实现未带入 Android，标准模式明确 `ai_unavailable`，easy/hard/hell 第一方 AI 可用。详见 `docs/ANDROID.md`。
+
 1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
 2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
 3. **Done**：REQ-007/AC-007 证据。
@@ -240,5 +246,5 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 - [ ] M4 easy/hard H2 + PolicyExpectimax（实现/单测/100 局基准完成；待用户试玩验收）
 - [x] M5 hell 生成 + minimax AI（核心/测试/100 局基准；UI 端撤销与记录待 M6）
 - [x] M6 Windows 网页端（用户原版 UI/动画/音效保留，接新 C++ host；自动化 E2E 通过，待用户实机试玩反馈）
-- [ ] M7 Android 升级
+- [ ] M7 Android 升级（APK 构建/资源同步/模拟桥接已完成；设备运行与 JNI 对拍待补）
 - [ ] M8/M9 S5/S6
