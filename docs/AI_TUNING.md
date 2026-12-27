@@ -175,6 +175,12 @@ seed 0 的 d4 均变为 282,088（基准缓存 1 为 272,492），16 MiB 时单�
 1.8 小时/100 局），128 MiB 时 220s；更糟的是 16 MiB 下 d3 20 局超过 300s（未设缓存
 时约 55s），因为每步清空大表成本过高。已把该改动回退，bridge 保持原样；不采用。
 
+**TDL 持久大缓存探针（失败并回退）**：进一步试了不清空、跨查询保留的 64 MiB / 128 MiB
+缓存。seed 0 的 hard d4 均分 282,088，64 MiB 时单局约 39.7s、128 MiB 约 41.2s
+（仍约 1.1 小时/100 局）；而 hard d3 20 局在 persistent 128 MiB 下均分 176,527，
+低于默认 bridge 的 188,830（同为前 20 seed），且跨查询缓存会引入历史依赖，不能保证
+提示查询不污染后续走子。该改动已完全回退，生产 hard 仍为 TDL 3p 194,382.08。
+
 **hard 混合候选重排首试（失败）**：新增 bench-only `HardHybridAdvisor`（`--ai hard-hybrid
 --hybrid-k K`）：让 TDL d3 只提出前 K 个合法方向，再用真实 hard chance 的第一方
 `PolicyExpectimaxAdvisor` depth2 对这 K 个方向评分重排。`K=2` 20 局均分 **41,269.8**
