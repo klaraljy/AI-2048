@@ -163,6 +163,12 @@ Adversarial minimax d1，`standard` 用 exact d4，`strong/expert` 用 exact d5�
 但 100 局约需 3.3 小时，暂不作为生产默认、也不声称达标；后续继续评估 hard 的自适应
 深度 / TDL 候选 + 真实 H2 复核，未确认前保持 hard 最强 TDL 3p 的 194,382.08。
 
+**hard 自适应深度首试（失败）**：新增 bench-only `TdlAdaptiveAdvisor`（`--ai tdl-adaptive`，
+空位 ≤8 时从 3p 升到 4p，否则 3p）；同一前 5 seed 均分 **147,627.2**（3p 同 5 seed 为
+176,618.4；反而更低），每步 p95 42.5ms，5 局耗时 412.2s，阈值触发范围太宽；已停止
+继续扫阈值，未接入生产路由。hard 仍保持 TDL 3p（100 局 194,382.08），4p 仍仅有
+单 seed 探针，尚未达到 250k 目标。
+
 ## 失败/已撤销的候选
 
 - `PolicyExpectimax` 叶子直接换成 TDL pattern（`method::common` 以及正确 specialized

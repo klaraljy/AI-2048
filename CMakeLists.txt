@@ -57,6 +57,7 @@ add_library(
     src/ai/hell_exact_advisor.cpp
     src/ai/policy_expectimax_advisor.cpp
     src/ai/strong_board_evaluation.cpp
+    src/ai/tdl_adaptive_advisor.cpp
     src/ai/tdl2048_advisor.cpp
 )
 target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")

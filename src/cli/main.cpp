@@ -21,6 +21,7 @@
 #include "ai/hell_exact_advisor.h"
 #include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
+#include "ai/tdl_adaptive_advisor.h"
 #include "bench/benchmark.h"
 #include "bench/platform.h"
 #include "bench/report.h"
@@ -46,6 +47,7 @@ namespace {
 constexpr int kDefaultDepthPly = 2;
 constexpr int kDefaultPolicyDepthPly = 1;
 constexpr int kDefaultAdversarialDepthPly = 1;
+constexpr int kDefaultAdaptiveBaseDepth = 3;
 constexpr int kMinDepthPly = 1;
 constexpr int kMaxDepthPly = 12;
 constexpr int kMaxExactDepthPly = 5;
@@ -58,6 +60,7 @@ struct BenchCliOptions {
   std::string ai = "tdl";
   std::string ruleset = "std-v1";
   int depth_ply = kDefaultDepthPly;
+  int adaptive_empty_threshold = 8;
   std::size_t threads = kDefaultThreads;
   std::size_t limit = 0;
   std::filesystem::path weights_path;
@@ -73,8 +76,8 @@ void PrintUsage(std::ostream& out) {
   out << "ai2048-cli " << AI2048_APP_VERSION << " (commit " << AI2048_GIT_COMMIT << ")\n";
   out << "Usage:\n";
   out << "  ai2048-cli version\n";
-  out << "  ai2048-cli bench --ai tdl|baseline|policy|adversarial|exact --seeds <seed-file> --out "
-         "<report.json>\n";
+  out << "  ai2048-cli bench --ai tdl|tdl-adaptive|baseline|policy|adversarial|exact --seeds "
+         "<seed-file> --out <report.json>\n";
   out << "      [--ruleset std-v1|easy-v1|hard-mix-v1] [--depth N] [--threads 1] [--limit N]\n";
   out << "      [--weights <4x6patt.w>] [--paired-baseline] [--paired-greedy]\n";
   out << "\n";
@@ -84,6 +87,7 @@ void PrintUsage(std::ostream& out) {
   out << "            --paired-baseline requires --ai tdl --ruleset std-v1\n";
   out << "            and adds a paired 95% CI against the first-party one-ply baseline.\n";
   out << "            --paired-greedy adds a greedy heuristic arm for --ai adversarial hell-v1.\n";
+  out << "            tdl-adaptive uses depth+1 when empties <= --adaptive-empty (default 8).\n";
 }
 
 [[nodiscard]] std::string NextValue(const std::span<char*>& args, std::size_t* index,
@@ -126,6 +130,9 @@ void PrintUsage(std::ostream& out) {
       options.limit = ParseSize(NextValue(args, &index, flag), "limit");
     } else if (flag == "--weights") {
       options.weights_path = NextValue(args, &index, flag);
+    } else if (flag == "--adaptive-empty") {
+      options.adaptive_empty_threshold =
+          static_cast<int>(ParseSize(NextValue(args, &index, flag), "adaptive-empty"));
     } else if (flag == "--seeds") {
       options.seeds_path = NextValue(args, &index, flag);
     } else if (flag == "--out") {
@@ -141,9 +148,10 @@ void PrintUsage(std::ostream& out) {
       throw std::runtime_error("unknown option: " + flag);
     }
   }
-  if (options.ai != "tdl" && options.ai != "baseline" && options.ai != "policy" &&
-      options.ai != "adversarial" && options.ai != "exact") {
-    throw std::runtime_error("--ai must be tdl, baseline, policy, adversarial, or exact");
+  if (options.ai != "tdl" && options.ai != "tdl-adaptive" && options.ai != "baseline" &&
+      options.ai != "policy" && options.ai != "adversarial" && options.ai != "exact") {
+    throw std::runtime_error(
+        "--ai must be tdl, tdl-adaptive, baseline, policy, adversarial, or exact");
   }
   const auto parsed_ruleset = core::ParseRuleset(options.ruleset);
   if (!parsed_ruleset.has_value()) {
@@ -159,11 +167,14 @@ void PrintUsage(std::ostream& out) {
   if (options.ai == "exact" && !options.depth_specified) {
     options.depth_ply = kDefaultAdversarialDepthPly;
   }
+  if (options.ai == "tdl-adaptive" && !options.depth_specified) {
+    options.depth_ply = kDefaultAdaptiveBaseDepth;
+  }
   if (options.ai == "baseline" || options.paired_baseline) {
     if (options.ruleset_id != core::RulesetId::kStdV1) {
       throw std::runtime_error("tdl/baseline/--paired-baseline require --ruleset std-v1");
     }
-  } else if (options.ai == "tdl") {
+  } else if (options.ai == "tdl" || options.ai == "tdl-adaptive") {
     // Experimental cross-ruleset arm: TDL's standard expectimax chance does not model
     // easy/hard/hell spawning, but its leaf strength is a useful baseline to measure.
   } else if (options.ai == "policy") {
@@ -190,8 +201,9 @@ void PrintUsage(std::ostream& out) {
   if (options.seeds_path.empty() || options.out_path.empty()) {
     throw std::runtime_error("--seeds and --out are required");
   }
-  if ((options.ai == "tdl" || options.paired_baseline) && options.weights_path.empty()) {
-    throw std::runtime_error("--weights is required for tdl or --paired-baseline");
+  if ((options.ai == "tdl" || options.ai == "tdl-adaptive" || options.paired_baseline) &&
+      options.weights_path.empty()) {
+    throw std::runtime_error("--weights is required for tdl/tdl-adaptive or --paired-baseline");
   }
   if (options.ai != "tdl" && options.paired_baseline) {
     throw std::runtime_error("--paired-baseline requires --ai tdl");
@@ -234,6 +246,7 @@ int RunBench(const std::span<char*>& args) {
   }
 
   std::optional<ai::Tdl2048Advisor> tdl_advisor;
+  std::optional<ai::TdlAdaptiveAdvisor> adaptive_advisor;
   std::optional<ai::PolicyExpectimaxAdvisor> policy_advisor;
   std::optional<ai::AdversarialAdvisor> adversarial_advisor;
   std::optional<ai::HellExactAdvisor> exact_advisor;
@@ -253,6 +266,15 @@ int RunBench(const std::span<char*>& args) {
         ai::PolicyExpectimaxAdvisor::Create(options.ruleset_id, options.depth_ply, &error);
     if (!policy_advisor.has_value()) {
       std::cerr << "policy advisor error: " << error << "\n";
+      return 1;
+    }
+  }
+  if (options.ai == "tdl-adaptive") {
+    adaptive_advisor = ai::TdlAdaptiveAdvisor::Create(options.weights_path.string(),
+                                                      options.depth_ply, options.depth_ply + 1,
+                                                      options.adaptive_empty_threshold, &error);
+    if (!adaptive_advisor.has_value()) {
+      std::cerr << "TDL adaptive advisor error: " << error << "\n";
       return 1;
     }
   }
@@ -285,6 +307,19 @@ int RunBench(const std::span<char*>& args) {
          "TDL2048+ commit a99f620 4x6patt expectimax; depth=" + std::to_string(options.depth_ply) +
              "p; per-query cache refresh; high tiles rank-downgraded",
          &*tdl_advisor, options.ruleset_id,
+         options.ruleset_id == core::RulesetId::kHellV1 ? &adversarial_spawner : nullptr});
+  } else if (options.ai == "tdl-adaptive") {
+    if (!adaptive_advisor.has_value()) {
+      std::cerr << "TDL adaptive advisor is not available\n";
+      return 1;
+    }
+    specs.push_back(
+        {"tdl2048-adaptive-" + std::to_string(options.depth_ply) + "p-empty" +
+             std::to_string(options.adaptive_empty_threshold),
+         "TDL2048+ 4x6patt expectimax; base=" + std::to_string(options.depth_ply) +
+             "p; late=" + std::to_string(options.depth_ply + 1) + "p when empties<=" +
+             std::to_string(options.adaptive_empty_threshold) + "; deterministic depth rule",
+         &*adaptive_advisor, options.ruleset_id,
          options.ruleset_id == core::RulesetId::kHellV1 ? &adversarial_spawner : nullptr});
   } else if (options.ai == "policy") {
     if (!policy_advisor.has_value()) {
