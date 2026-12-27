@@ -1,7 +1,7 @@
 ---
 id: AI2048-2-TEST-PLAN
 version: 0.1.0
-status: Draft — S5 candidate, awaiting user approval
+status: Draft — S5 candidate, awaiting user approval; AI-tuning rows updated 2026-12-27
 owner: klaraljy
 stage: S5
 last_verified: 2026-12-27
@@ -62,6 +62,9 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | TEST-014 | REQ-011 / AC-011 | hell 100 seeds，同一 spawner，单线程 | adversarial depth1/2 vs greedy | depth1 均分 1216.68 vs 866.84，差 349.84 CI [251.47,448.21]；depth2 2164.2 vs 866.84，差 1297.36 CI [1112.35,1482.37]；合法步/确定性测试通过 | E2/E3 | PASS（自动化） | EVID-014 |
 | TEST-015 | REQ-003（SHOULD） | seeds-v1-1000 | TDL 1000 局确认 | 均分/到达率确认 | E3 | NOT_RUN（只跑了 100 局；1000 seed 文件尚未确认） | EVID-015 |
 | TEST-016 | REQ-003（性能） | TDL 4-ply | 4-ply 5 局试跑 | 需在规定时间完成；早期试跑 >10 分钟被终止 | E3 | NOT_RUN（被终止，非成绩） | EVID-016 |
+| TEST-017 | REQ-005（hard AI） | hard-mix-v1，TDL d4，seed 0 | 1 局探针 | 272,492，9,538 步，max 16384，每步 p95 38.57ms，局耗 120s；有提升迹象但太慢，未采用 | E3 | PROBE ONLY（不作为 100 局成绩） | EVID-017 |
+| TEST-018 | REQ-011（hell AI） | 真实确定性 AdversarialSpawner，HellExactAdvisor d2–d5 | 20 局粗筛 | d2 8,624.6 / d3 21,278 / d4 55,542.6 / d5 79,676.8 | E3 | PASS（20 局） | EVID-018 |
+| TEST-019 | REQ-011（hell AI） | HellExactAdvisor d5，100 seeds | 深搜确认 | 均分 82,486.84，中位77,988，max8192，2048/4096/8192=100/70/36%，p95 4.714ms | E3 | PASS（超过 30k/50k 阶段目标） | EVID-019 |
 
 ## 5. Failure / Cancellation / Recovery
 
@@ -100,13 +103,13 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | REQ-002 / AC-002 | PASS | E2 | 仍无大规模随机跨机复跑 |
 | REQ-003 / AC-003 | PASS（MUST）；SHOULD NOT_RUN | E3 | 100 局均分 393k < SHOULD 400k；1000 局未跑；4-ply 性能未过 |
 | REQ-004 / AC-004 | PASS（100 局） | E3 | 未做 1000 局；交互 AI p95 预算未重新冻结 |
-| REQ-005 / AC-005 | PASS（自动化）；用户试玩待做 | E2/E3 | 用户实际 hand 体验未签收 |
+| REQ-005 / AC-005 | PASS（自动化）；hard TDL 3p 194,382.08；hard 4p 单探针；用户试玩待做 | E3 | 用户实际 hand 体验未签收；hard 4p 未 100 局确认 |
 | REQ-006 / AC-006 | PASS（自动化）；用户试玩待做 | E3 | 无用户实机视觉验收；断连不自动重连 |
 | REQ-007 / AC-007 | PARTIAL（E3 构建） | E3 | 无设备/模拟器运行证据；JNI 真机对拍缺失；TDL 不在 APK |
 | REQ-008 / AC-008 | NOT_RUN（COULD） | E0 | 可选，不阻塞 |
 | REQ-009 / AC-009 | PARTIAL | E1 | HANDOFF/最终交付未完成（M9） |
 | REQ-010 / AC-010 | PASS（自动化） | E2/E3 | 用户试玩待做 |
-| REQ-011 / AC-011 | PASS（自动化） | E2/E3 | 用户试玩待做 |
+| REQ-011 / AC-011 | PASS（自动化）；hell exact d5 100 局 82,486.84（2048 到位率 100%）；指令算法从全候选 minimax 转为真实确定性生成器深搜，需用户试玩确认 | E3 | 用户试玩待做；与 S3 "minimax" 措辞的差异需在 S5 说明 |
 
 ## 9. Approval
 

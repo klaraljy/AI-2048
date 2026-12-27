@@ -29,9 +29,9 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **56/56**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-ai-tuning4.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、clang-format/clang-tidy、Android 资源同步校验、4 个负例自测 PASS；日志 `evidence/kit-check-ai-tuning5.log` |
 | 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
-| AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；hell 独立强评估 minimax + 得分项（100 局 11,656.88）；详见 `docs/AI_TUNING.md`。生成规则未改；Android 暂停 |
+| AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth5 100 局 82,486.84**（2048/4096/8192=100/70/36%）；hard 4p 仅单 seed 探针 272,492。详见 `docs/AI_TUNING.md`。生成规则未改；Android 暂停 |
 | 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建 + M8 S5 文档候选 + 桌面 AI 调优已落盘**；56 CTest + Chrome CDP E2E + debug APK；Android 设备运行/JNI 对拍、用户 S5 确认与 M9 交付待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
@@ -136,6 +136,8 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 ### M5 hell-v1 + minimax 对抗 AI
 
 **2026-12-27 调优（生成规则不变）**：`AdversarialSpawner` 仍使用冻结的 `EvaluateBoard`；`AdversarialAdvisor` 改用独立的强 `EvaluateAdversarialBoard`（mono 1200 / snake 15 / merge 750）并加即时合并得分，depth 仍 1/2；100 局 d2 **11,656.88**（原 2,164.2；中位 16,192、max 2048、2048 到达率 1%、p95 470µs），报告 `evidence/tuned2-hell-d2-100.json`。自造 TDL 叶子、预测实际 spawner、depth3 等失败候选见 `docs/AI_TUNING.md`。
+
+**第三轮 HellExactAdvisor（commit 4ba2f3b）**：按用户新目标实现 `src/ai/hell_exact_advisor.{h,cpp}`，按真实 `AdversarialSpawner::ChooseSpawn` 的确定性转移深搜而非全候选 minimax；20 局 d2/d3/d4/d5 均分 8,624.6 / 21,278 / 55,542.6 / 79,676.8；d5 100 局均分 **82,486.84**（中位 77,988、p10 31,812、p90 127,760、max 8192、2048/4096/8192=100/70/36%、平均 3,473.63 步、每步均值 2.258ms/p95 4.714ms、峰值 71.16MiB；`evidence/exact-hell-d5-100.json`）。路由：hell beginner/normal=Adversarial d1，standard=exact d4，strong/expert=exact d5。生成规则、`AdversarialSpawner`、`EvaluateBoard`、`core` 未动。Hard TDL 4p 仅单 seed 探针 272,492（120s/局、p95 38.57ms），未采用、未确认；后续继续 hard 自适应深度/真实 H2 复核。
 
 **进度（2026-12-26）**：`src/core/deterministic_spawner.h` 接入 `Game`（hell 初始两格用标准 90/10、与同 seed std 开局相同；之后每步由注入的 `AdversarialSpawner` 决定，不耗 RNG）；`src/ai/adversarial_spawner.{h,cpp}` 枚举全部空格×{2,4}、最小化玩家即时最佳回应后的 `EvaluateBoard`，平局行优先/同格 2 先于 4；`src/ai/adversarial_advisor.{h,cpp}` 实现玩家 max / spawner min 的 minimax（depth1/2，不用 TDL/Policy 的随机期望，不调用 undo）；`src/ai/greedy_advisor` 仅作 hell 配对基线；CLI 支持 `--ai adversarial --ruleset hell-v1 --depth 1|2 --paired-greedy`。44 CTest 全过：100 随机板 spawner 对照暴力参考、hell/std 开局相同、推进/撤销重放、AI 合法/确定性/depth2、贪心基线合法性。
 

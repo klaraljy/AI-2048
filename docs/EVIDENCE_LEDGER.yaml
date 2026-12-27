@@ -177,3 +177,36 @@ entries:
     evidence_level: E0
     commit: e8717ea
     timestamp: "2026-12-27T08:47:00+08:00"
+  - id: EVID-017
+    requirement_id: REQ-005
+    acceptance_id: AC-005
+    task_id: TASK-006
+    test_id: TEST-017
+    command: 'ai2048-cli bench --ai tdl --ruleset hard-mix-v1 --depth 4 --weights <4x6patt.w> --seeds benchmarks/seeds-v1-100.txt --limit 1'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: WORKING_TREE
+    timestamp: "2026-12-27T12:00:00+08:00"
+  - id: EVID-018
+    requirement_id: REQ-011
+    acceptance_id: AC-011
+    task_id: TASK-012
+    test_id: TEST-018
+    command: 'ai2048-cli bench --ai exact --ruleset hell-v1 --depth 2..5 --seeds benchmarks/seeds-v1-100.txt --limit 20'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: WORKING_TREE
+    timestamp: "2026-12-27T12:00:00+08:00"
+  - id: EVID-019
+    requirement_id: REQ-011
+    acceptance_id: AC-011
+    task_id: TASK-012
+    test_id: TEST-019
+    command: 'ai2048-cli bench --ai exact --ruleset hell-v1 --depth 5 --seeds benchmarks/seeds-v1-100.txt'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: WORKING_TREE
+    timestamp: "2026-12-27T12:00:00+08:00"
