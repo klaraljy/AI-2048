@@ -7,6 +7,21 @@
 离线应用。项目关心的是**可复现的算法改进**：固定种子集、固定规则集、可比较的指标和
 可重复的工程门禁，而不是只展示某一局的最高分。
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/images/desktop-ui.png" width="600" alt="Windows 桌面端：桃色背景、分数框和自定义下拉菜单"><br>
+      <sub>Windows 桌面端（真实鼠标展开难度菜单）</sub>
+    </td>
+    <td align="center">
+      <img src="docs/images/android-ui.png" width="260" alt="Android 端：WebView 中的同一套界面与下拉菜单"><br>
+      <sub>Android API 35 模拟器（真实触摸展开）</sub>
+    </td>
+  </tr>
+</table>
+
 ## 当前版本
 
 - **核心与规则**：`src/core` 是唯一的 4×4 移动、合并、计分、随机生成和 hell 对抗生成
@@ -28,8 +43,9 @@
   clang-format/clang-tidy，4 个 C++/CTest 负例、8 个浏览器 JS 语法、1 个 JS 语法负例、
   3 个前端 Node 测试文件通过；Android Web 资产 12 个文件同步一致。
 - 桌面/Android 交互由真实 Chrome 鼠标/键盘事件、真实 Android 模拟器 `adb input tap`
-  和 WebView DevTools 验证；日志、截图与 APK 备份在项目缓存目录
-  `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence`（不入 Git）。
+  和 WebView DevTools 验证；完整日志、测试截图与 APK 备份在项目缓存目录
+  `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence`（不入 Git）。README 的界面预览图在
+  `docs/images/`。
 - 测试清单与证据编号见 [docs/TEST_PLAN.md](docs/TEST_PLAN.md) 和
   [docs/EVIDENCE_LEDGER.yaml](docs/EVIDENCE_LEDGER.yaml)。
 - **未完成/边界**：S4 实现进行中，S5 候选证据尚未批准；Android 只在 API 35 x86_64
