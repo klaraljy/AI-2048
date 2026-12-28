@@ -91,6 +91,19 @@
           </svg>
           生成
         </button>
+        <button id="recipes-open" type="button" class="ghost icon-btn" title="配方工坊">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 4h12v16H6z" />
+            <path d="M9 8h6M9 12h6M9 16h4" />
+          </svg>
+          配方
+        </button>
+        <button id="stats-open" type="button" class="ghost icon-btn" title="记录中心">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 20V10M12 20V4M19 20v-7" />
+          </svg>
+          记录
+        </button>
         <button id="mute" type="button" class="ghost icon-btn" aria-pressed="false" title="音效">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
@@ -133,6 +146,18 @@
           <option value="120" selected>120 步</option>
           <option value="160">160 步</option>
         </select>
+      </div>
+
+      <div class="limit-row" id="time-row" hidden>
+        <label for="time-limit">限时</label>
+        <select id="time-limit">
+          <option value="30">30 秒</option>
+          <option value="60">60 秒</option>
+          <option value="120" selected>120 秒</option>
+          <option value="180">180 秒</option>
+          <option value="300">300 秒</option>
+        </select>
+        <span class="limit-hint">仅页面可见且未暂停时计时</span>
       </div>
 
       <section class="editor-panel" id="editor-panel" hidden>
@@ -233,6 +258,54 @@
           <p class="rule-note" id="bag-note"></p>
         </div>
         <button id="lab-close" type="button">完成</button>
+      </div>
+    </div>
+
+    <div class="modal" id="recipes-modal" role="dialog" aria-modal="true" aria-labelledby="recipes-title">
+      <div class="modal-panel recipe-panel">
+        <h2 id="recipes-title">配方工坊</h2>
+        <div class="modal-body">
+          <p class="rule-note">
+            配方码只包含规则配置与公开种子，不包含个人设置、当前棋盘或历史记录。
+          </p>
+          <h3>预设模板</h3>
+          <div class="recipe-templates" id="recipe-templates"></div>
+          <h3>当前配方</h3>
+          <div class="recipe-actions">
+            <button id="recipe-copy" type="button" class="ghost">分享当前</button>
+            <button id="recipe-save" type="button" class="ghost">保存当前</button>
+            <button id="recipe-import" type="button" class="ghost">导入配方码</button>
+          </div>
+          <h3>已保存配方</h3>
+          <div class="recipe-actions">
+            <select id="recipe-list" aria-label="已保存配方">
+              <option value="">已保存配方 0/24</option>
+            </select>
+            <button id="recipe-use" type="button" class="ghost">使用</button>
+            <button id="recipe-share" type="button" class="ghost">分享码</button>
+            <button id="recipe-delete" type="button" class="ghost">删除</button>
+          </div>
+          <p class="rule-note" id="recipe-note"></p>
+        </div>
+        <button id="recipes-close" type="button">完成</button>
+      </div>
+    </div>
+
+    <div class="modal" id="records-modal" role="dialog" aria-modal="true" aria-labelledby="records-title">
+      <div class="modal-panel records-panel">
+        <h2 id="records-title">记录中心</h2>
+        <div class="modal-body">
+          <p class="rule-note">
+            统计按完整规则 key 分开：模式、棋盘尺寸、目标、生成权重/牌库、限制、墙体与关卡码不同都不会混算。
+          </p>
+          <div id="records-summary"></div>
+          <h3>分模式成就</h3>
+          <div id="achievements-list" class="achievements-list"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="records-clear" type="button" class="ghost">清空创造端记录</button>
+          <button id="records-close" type="button">关闭</button>
+        </div>
       </div>
     </div>
 

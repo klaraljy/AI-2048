@@ -48,12 +48,28 @@
   --ctl-color: #f2d68c;
 }
 
+#ctl-mode .ctl-menu,
+#ctl-goal .ctl-menu {
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 #lab-open {
   --icon-color: #f2d68c;
 }
 
 .creative-actions {
   margin-bottom: 10px;
+}
+
+.creative-page .creative-actions {
+  flex-wrap: wrap;
+}
+
+.creative-page .creative-actions .icon-btn {
+  flex: 1 1 calc(33.333% - 6px);
 }
 
 .creative-page .ctl.is-locked {
@@ -92,10 +108,13 @@
 
 #step-summary {
   flex: 0 0 auto;
+  max-width: 62%;
   color: #f6d3af;
   font-size: 11px;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: right;
+  white-space: normal;
 }
 
 .creative-info-secondary {
@@ -176,9 +195,15 @@
   font-weight: 700;
 }
 
+.limit-row label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .limit-row select,
 .editor-panel select,
-.lab-row select {
+.lab-row select,
+.recipe-actions select {
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
@@ -203,7 +228,8 @@
 
 .limit-row select:focus-visible,
 .editor-panel select:focus-visible,
-.lab-row select:focus-visible {
+.lab-row select:focus-visible,
+.recipe-actions select:focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.72);
   outline-offset: 2px;
 }
@@ -419,6 +445,162 @@
 #input-value:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+.limit-hint {
+  margin-left: auto;
+  color: rgba(255, 252, 247, 0.68);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.recipe-panel h3,
+.records-panel h3 {
+  margin: 4px 0 0;
+  color: var(--panel-text);
+  font-size: 12px;
+  letter-spacing: 0.2px;
+}
+
+.recipe-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-templates button {
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--panel-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.recipe-templates button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.recipe-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-actions select {
+  flex: 1 1 150px;
+  max-width: 100%;
+}
+
+.recipe-actions button {
+  font-size: 12px;
+}
+
+.records-empty {
+  margin: 4px 0;
+}
+
+.record-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.record-card {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.record-title {
+  margin-bottom: 4px;
+  color: var(--panel-text);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.record-detail {
+  margin: -1px 0 4px;
+  color: rgba(255, 252, 247, 0.62);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.record-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: rgba(255, 252, 247, 0.74);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.record-stats b {
+  color: var(--panel-text);
+  font-weight: 800;
+}
+
+.record-achievements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.achievement {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(82, 189, 171, 0.2);
+  color: #c8f4e8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.achievements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.achievement-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 252, 247, 0.56);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.achievement-item strong {
+  color: inherit;
+  font-size: 12px;
+}
+
+.achievement-item span {
+  grid-column: 1;
+}
+
+.achievement-item em {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: inherit;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.achievement-item.unlocked {
+  background: rgba(82, 189, 171, 0.16);
+  color: #d4f7ee;
 }
 
 /* 旧 Android WebView 不支持 repeat(var(--n)) 时，JS 仍会写内联 grid-template-*。 */

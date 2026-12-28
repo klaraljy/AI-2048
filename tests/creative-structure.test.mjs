@@ -27,6 +27,8 @@ const solver = readFileSync(join(WEB, 'js', 'creative-solver.js'), 'utf8');
 const standard = readFileSync(join(WEB, 'index.html'), 'utf8');
 const standardMain = readFileSync(join(WEB, 'js', 'main.js'), 'utf8');
 const sharedCss = readFileSync(join(WEB, 'css', 'style.css'), 'utf8');
+const creativeCss = readFileSync(join(WEB, 'css', 'creative.css'), 'utf8');
+const storage = readFileSync(join(WEB, 'js', 'creative-storage.js'), 'utf8');
 
 function withoutComments(code) {
   return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -130,6 +132,53 @@ check(
 check(
   '标准端仍有难度选择与四档难度说明（无 AI 版保留玩法）',
   standard.includes('id="difficulty"') && standardMain.includes('const diffRows')
+);
+
+// CR-001 阶段 2/3 的新增界面、规则与边界。
+check(
+  '创造页包含限时/无尽/禅意/生存与额外目标/配方/记录界面',
+  ['timed', 'endless', 'zen', 'survival'].every((mode) => new RegExp("\\n  '" + mode + "',").test(engine)) &&
+    ['score', 'merges', 'survival', 'none'].every((type) => engine.includes("'" + type + "'")) &&
+    ['time-row', 'time-limit', 'recipes-modal', 'recipe-templates', 'records-modal', 'achievements-list'].every((id) => ids.has(id))
+);
+check(
+  '限时规则由引擎推进且只在页面可见/未暂停时由 UI 计时',
+  engine.includes('advanceClock(deltaMs)') &&
+    main.includes('game.advanceClock(delta)') &&
+    main.includes('document.hidden') &&
+    main.includes('setInterval(timerTick')
+);
+check(
+  '目标类型与新回合配置进入设置/存档',
+  storage.includes("goalType: 'tile'") &&
+    storage.includes('timeLimit: 120') &&
+    storage.includes('goalType: next.goalType') &&
+    storage.includes('timeLimit: next.timeLimit')
+);
+check(
+  '配方码只序列化版本/配置/种子并支持模板/收藏/导入',
+  engine.includes("RECIPE_CODE_PREFIX = 'C1.'") &&
+    engine.includes('createRecipeTemplates') &&
+    storage.includes("CREATIVE_RECIPES_KEY = 'ai2048.creative.recipes.v1'") &&
+    main.includes('decodeRecipe(code)') &&
+    main.includes('encodeRecipe(game.config, { seed: game.seed })')
+);
+check(
+  '统计中心按规则 key 记录、按模式展示且包含成就判定',
+  storage.includes('export const ACHIEVEMENTS') &&
+    storage.includes('syncCreativeRun') &&
+    storage.includes('createRecordKey') &&
+    main.includes('syncCreativeRun(records, key, currentRunToken') &&
+    main.includes('recordsSummary') &&
+    main.includes('achievementsList')
+);
+check(
+  '新功能区使用桃色主题/可滚动弹窗且操作行可换行',
+  creativeCss.includes('.creative-page .creative-actions') &&
+    creativeCss.includes('flex-wrap: wrap') &&
+    creativeCss.includes('.recipe-templates') &&
+    creativeCss.includes('.record-card') &&
+    creativeCss.includes('.achievement-item')
 );
 
 console.log('');

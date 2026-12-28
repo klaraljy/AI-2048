@@ -16,9 +16,17 @@ export const EQUAL_SPAWN_VALUES = [2, 4, 8, 16];
 export const FIB_SPAWN_VALUES = [1, 2, 3, 5];
 export const DEFAULT_WEIGHTS = [90, 10, 0, 0];
 export const GOAL_VALUES = [16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
+export const GOAL_TYPES = ['tile', 'score', 'merges', 'survival', 'none'];
+export const SCORE_GOALS = [1000, 5000, 20000, 50000, 100000];
+export const MERGE_GOALS = [10, 30, 50, 100];
+export const SURVIVAL_GOALS = [50, 100, 200, 500];
+export const TIME_LIMITS = [30, 60, 120, 180, 300];
 export const MAX_HISTORY = 24;
 export const WILD_CHANCE = 0.16;
 export const ICE_CHANCE = 0.18;
+export const SURVIVAL_INTERVAL = 20;
+export const SURVIVAL_MAX_TIER = 12;
+const SURVIVAL_PRESSURE_WEIGHTS = [0, 4, 2, 1];
 
 export const FIB_SEQUENCE = [
   1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765,
@@ -36,6 +44,10 @@ export const MODE_IDS = [
   'wild',
   'ice',
   'editor',
+  'timed',
+  'endless',
+  'zen',
+  'survival',
 ];
 
 export const MODE_LABELS = {
@@ -49,6 +61,10 @@ export const MODE_LABELS = {
   wild: '万能数字',
   ice: '冰冻方块',
   editor: '自制关卡',
+  timed: '限时挑战',
+  endless: '无尽模式',
+  zen: '禅意模式',
+  survival: '生存模式',
 };
 
 export const MODE_NOTES = {
@@ -62,6 +78,10 @@ export const MODE_NOTES = {
   wild: '新块有概率变成紫色万能块，可与任意数字合并。',
   ice: '部分新块冻结一回合，阻挡移动；下一次有效移动后解冻。',
   editor: '布置数字、石块、目标和步数，再开始挑战。',
+  timed: '在限定时间内尽可能获得高分；页面可见且未暂停时才计时。',
+  endless: '不设目标与回合上限，持续合成直到无路可走。',
+  zen: '不设失败惩罚；棋盘无路可走时自动清盘，保留累计分数与步数继续。',
+  survival: '在逐步升高的生成压力下存活到目标步数；每 20 步压力升一级。',
 };
 
 export const SPAWN_PRESETS = [
@@ -73,7 +93,6 @@ export const SPAWN_PRESETS = [
   { id: 'balanced', label: '均衡 1:1:1:1', weights: [25, 25, 25, 25] },
 ];
 
-const GOAL_TYPES = ['tile', 'score', 'merges', 'survival', 'none'];
 const DIRECTIONS = {
   left: 0,
   right: 1,
@@ -190,6 +209,8 @@ export function validateConfig(config) {
   }
   if (typeof config.name !== 'string') {
     errors.push('name must be a string');
+  } else if (config.name.length > 60) {
+    errors.push('name is too long');
   }
   if (!config.goal || typeof config.goal !== 'object') {
     errors.push('goal is required');
@@ -352,6 +373,15 @@ export function createConfig(modeId, overrides) {
   } else if (mode === 'editor') {
     defaults.spawn.enabled = false;
     defaults.limits.moves = 120;
+  } else if (mode === 'timed') {
+    defaults.goal = { type: 'none', target: 0 };
+    defaults.limits.seconds = 120;
+  } else if (mode === 'endless') {
+    defaults.goal = { type: 'none', target: 0 };
+  } else if (mode === 'zen') {
+    defaults.goal = { type: 'none', target: 0 };
+  } else if (mode === 'survival') {
+    defaults.goal = { type: 'survival', target: 100 };
   }
 
   if (mode === 'daily') {
@@ -618,6 +648,19 @@ function validateQueue(rawQueue, size) {
   });
 }
 
+export function survivalTierFor(config, moves) {
+  if (!config || config.mode !== 'survival') return 0;
+  const count = isFiniteNumber(moves) && moves > 0 ? Math.floor(moves) : 0;
+  return Math.min(SURVIVAL_MAX_TIER, Math.floor(count / SURVIVAL_INTERVAL));
+}
+
+export function effectiveSpawnWeights(config, moves) {
+  const base = config.spawn.weights;
+  const tier = survivalTierFor(config, moves);
+  if (tier === 0) return base.slice();
+  return base.map((weight, index) => weight + tier * SURVIVAL_PRESSURE_WEIGHTS[index]);
+}
+
 export function balancedBagCounts(weights, bagSize) {
   const total = weights.reduce((sum, value) => sum + value, 0);
   const size = bagSize || 100;
@@ -661,9 +704,9 @@ function shuffleInPlace(values, rng) {
   }
 }
 
-export function buildBag(config, rng, bagSize) {
+export function buildBag(config, rng, bagSize, moves) {
   const values = spawnValues(config);
-  const counts = balancedBagCounts(config.spawn.weights, bagSize);
+  const counts = balancedBagCounts(effectiveSpawnWeights(config, moves || 0), bagSize);
   const bag = [];
   for (let index = 0; index < counts.length; index += 1) {
     for (let count = 0; count < counts[index]; count += 1) bag.push(values[index]);
@@ -695,6 +738,8 @@ export class CreativeGame {
     this.activeCode = '';
     this.optimalMoves = 0;
     this.elapsedMs = 0;
+    this.pressureTier = survivalTierFor(this.config, 0);
+    this.zenClears = 0;
     if (!opts.skipInitialize) this.initialize();
   }
 
@@ -751,6 +796,13 @@ export class CreativeGame {
     game.activeCode = typeof saved.activeCode === 'string' ? saved.activeCode : '';
     game.optimalMoves = isNonNegativeInteger(saved.optimalMoves) ? saved.optimalMoves : 0;
     game.elapsedMs = isFiniteNumber(saved.elapsedMs) && saved.elapsedMs >= 0 ? saved.elapsedMs : 0;
+    game.pressureTier =
+      config.mode === 'survival'
+        ? isNonNegativeInteger(saved.pressureTier)
+          ? Math.min(SURVIVAL_MAX_TIER, saved.pressureTier)
+          : survivalTierFor(config, game.moves)
+        : 0;
+    game.zenClears = isNonNegativeInteger(saved.zenClears) ? saved.zenClears : 0;
     game.history = [];
     if (Array.isArray(saved.history)) {
       for (const rawSnapshot of saved.history.slice(-MAX_HISTORY)) {
@@ -799,6 +851,8 @@ export class CreativeGame {
       queue,
       bag: raw.bag.slice(),
       rngState: raw.rngState,
+      pressureTier: isNonNegativeInteger(raw.pressureTier) ? raw.pressureTier : 0,
+      zenClears: isNonNegativeInteger(raw.zenClears) ? raw.zenClears : 0,
     };
   }
 
@@ -806,7 +860,7 @@ export class CreativeGame {
     const size = this.config.size;
     this.cells = new Array(size * size).fill(null);
     for (const wall of this.config.walls) this.cells[wall] = '#';
-    this.bag = this.config.spawn.mode === 'bag' ? buildBag(this.config, this.rng) : [];
+    this.bag = this.config.spawn.mode === 'bag' ? buildBag(this.config, this.rng, undefined, this.moves) : [];
     this.queue = [];
     if (this.config.mode !== 'editor') {
       for (let index = 0; index < 2; index += 1) {
@@ -817,7 +871,7 @@ export class CreativeGame {
   }
 
   ensureBag() {
-    if (this.bag.length === 0) this.bag = buildBag(this.config, this.rng);
+    if (this.bag.length === 0) this.bag = buildBag(this.config, this.rng, undefined, this.moves);
   }
 
   drawRaw() {
@@ -827,7 +881,7 @@ export class CreativeGame {
       this.ensureBag();
       value = this.bag.pop();
     } else {
-      const weights = this.config.spawn.weights;
+      const weights = effectiveSpawnWeights(this.config, this.moves);
       const total = weights.reduce((sum, weight) => sum + weight, 0);
       let threshold = this.rng.next() * total;
       value = values[0];
@@ -915,6 +969,8 @@ export class CreativeGame {
       queue: this.queue.map(cloneSpawnItem),
       bag: this.bag.slice(),
       rngState: this.rng.getState(),
+      pressureTier: this.pressureTier,
+      zenClears: this.zenClears,
     };
   }
 
@@ -929,6 +985,43 @@ export class CreativeGame {
 
   getTileCount() {
     return tileCount(this.cells);
+  }
+
+  advanceClock(deltaMs) {
+    if (!isFiniteNumber(deltaMs) || deltaMs < 0) {
+      return { status: 'invalid', expired: false };
+    }
+    if (this.over || this.paused || this.editing) {
+      return { status: 'paused', expired: false };
+    }
+    if (this.config.limits.seconds === null) {
+      return { status: 'continue', expired: false };
+    }
+    this.elapsedMs += deltaMs;
+    const limitMs = this.config.limits.seconds * 1000;
+    if (this.elapsedMs >= limitMs) {
+      this.elapsedMs = limitMs;
+      this.over = true;
+      return { status: 'time', expired: true };
+    }
+    return { status: 'continue', expired: false };
+  }
+
+  remainingMs() {
+    if (this.config.limits.seconds === null) return null;
+    return Math.max(0, this.config.limits.seconds * 1000 - this.elapsedMs);
+  }
+
+  _clearForZen() {
+    this.cells = new Array(this.config.size * this.config.size).fill(null);
+    this.bag =
+      this.config.spawn.mode === 'bag'
+        ? buildBag(this.config, this.rng, undefined, this.moves)
+        : [];
+    this.queue = [];
+    for (let index = 0; index < 2; index += 1) this.spawnTile(this.drawRaw(), false);
+    for (let index = 0; index < 3; index += 1) this.queue.push(this.drawRaw());
+    this.zenClears += 1;
   }
 
   checkEnd() {
@@ -957,6 +1050,10 @@ export class CreativeGame {
       return { status: 'time', thawed: false };
     }
     if (!this.hasLegalMoves()) {
+      if (this.config.mode === 'zen') {
+        this._clearForZen();
+        return { status: 'zen-cleared', thawed: false, cleared: true };
+      }
       if (this.hasFrozenTile()) {
         this.thawFrozen();
         if (this.hasLegalMoves()) {
@@ -987,6 +1084,8 @@ export class CreativeGame {
         born: [],
         status: 'blocked',
         thawed: false,
+        pressureUp: false,
+        pressureTier: this.pressureTier,
       };
     }
     const slide = slideBoard(this.cells, this.config.size, parsed, this.config);
@@ -1000,6 +1099,8 @@ export class CreativeGame {
         born: [],
         status: 'continue',
         thawed: false,
+        pressureUp: false,
+        pressureTier: this.pressureTier,
       };
     }
     this._pushHistory();
@@ -1019,6 +1120,11 @@ export class CreativeGame {
     this.score += slide.gained + bonus;
     this.moves += 1;
     this.merges += slide.merges;
+    const previousTier = this.pressureTier;
+    const nextTier = survivalTierFor(this.config, this.moves);
+    this.pressureTier = nextTier;
+    const pressureUp = nextTier > previousTier;
+    if (pressureUp && this.config.spawn.mode === 'bag') this.bag = [];
     this.thawFrozen();
 
     const born = [];
@@ -1039,6 +1145,8 @@ export class CreativeGame {
       born,
       status: ending.status,
       thawed: ending.thawed,
+      pressureUp,
+      pressureTier: this.pressureTier,
     };
   }
 
@@ -1049,11 +1157,21 @@ export class CreativeGame {
   }
 
   setGoalTarget(target) {
-    if (!(Number.isFinite(target) && target > 0)) return false;
-    this.config = normalizeConfig({
-      ...this.config,
-      goal: { ...this.config.goal, target: Number(target) },
-    });
+    return this.setGoal(this.config.goal.type, target);
+  }
+
+  setGoal(type, target) {
+    if (GOAL_TYPES.indexOf(type) === -1) return false;
+    const value = type === 'none' ? 0 : Number(target);
+    if (type !== 'none' && (!Number.isFinite(value) || value <= 0)) return false;
+    try {
+      this.config = normalizeConfig({
+        ...this.config,
+        goal: { type, target: value },
+      });
+    } catch (error) {
+      return false;
+    }
     this.won = false;
     this.paused = false;
     if (this.editing) {
@@ -1078,6 +1196,8 @@ export class CreativeGame {
     this.queue = snapshot.queue.map(cloneSpawnItem);
     this.bag = snapshot.bag.slice();
     this.rng.setState(snapshot.rngState);
+    this.pressureTier = snapshot.pressureTier || 0;
+    this.zenClears = snapshot.zenClears || 0;
     return true;
   }
 
@@ -1165,6 +1285,9 @@ export class CreativeGame {
     this.history = [];
     this.activeCode = this.levelCode();
     this.optimalMoves = isPositiveInteger(optimalMoves) ? optimalMoves : 0;
+    this.elapsedMs = 0;
+    this.pressureTier = 0;
+    this.zenClears = 0;
     return true;
   }
 
@@ -1181,6 +1304,9 @@ export class CreativeGame {
     this.moves = 0;
     this.merges = 0;
     this.combo = 0;
+    this.elapsedMs = 0;
+    this.pressureTier = 0;
+    this.zenClears = 0;
     return true;
   }
 
@@ -1214,6 +1340,8 @@ export class CreativeGame {
     this.activeCode = typeof level.code === 'string' ? level.code : this.levelCode();
     this.optimalMoves = isNonNegativeInteger(level.optimalMoves) ? level.optimalMoves : 0;
     this.elapsedMs = 0;
+    this.pressureTier = 0;
+    this.zenClears = 0;
     return true;
   }
 
@@ -1278,11 +1406,15 @@ export class CreativeGame {
         queue: snapshot.queue.map(cloneSpawnItem),
         bag: snapshot.bag.slice(),
         rngState: snapshot.rngState,
+        pressureTier: snapshot.pressureTier,
+        zenClears: snapshot.zenClears,
       })),
       editing: this.editing,
       activeCode: this.activeCode,
       optimalMoves: this.optimalMoves,
       elapsedMs: this.elapsedMs,
+      pressureTier: this.pressureTier,
+      zenClears: this.zenClears,
     };
   }
 }
@@ -1322,5 +1454,116 @@ export function applyLevelCode(cells) {
     if (tile === null || tile === '#') return tile;
     nextId += 1;
     return { value: tile.value, id: nextId, wild: false, frozen: false };
+  });
+}
+
+export const RECIPE_CODE_PREFIX = 'C1.';
+export const RECIPE_CODE_MAX_LENGTH = 4096;
+
+function utf8ToBytes(text) {
+  if (typeof TextEncoder !== 'undefined') {
+    return Array.from(new TextEncoder().encode(text));
+  }
+  return Array.from(unescape(encodeURIComponent(text)), (character) => character.charCodeAt(0));
+}
+
+function bytesToUtf8(bytes) {
+  if (typeof TextDecoder !== 'undefined') {
+    return new TextDecoder().decode(Uint8Array.from(bytes));
+  }
+  let binary = '';
+  for (const value of bytes) binary += String.fromCharCode(value);
+  return decodeURIComponent(escape(binary));
+}
+
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (const value of bytes) binary += String.fromCharCode(value);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(text) {
+  let padded = text.replace(/-/g, '+').replace(/_/g, '/');
+  while (padded.length % 4 !== 0) padded += '=';
+  const binary = atob(padded);
+  const bytes = [];
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes.push(binary.charCodeAt(index));
+  }
+  return bytes;
+}
+
+export function encodeRecipe(config, options) {
+  const opts = options || {};
+  const normalized = normalizeConfig(config);
+  if (normalized.mode === 'editor' || normalized.mode === 'daily') {
+    throw new Error('recipes are not available for editor or daily');
+  }
+  if (!Number.isInteger(opts.seed) || opts.seed < 0 || opts.seed > 4294967295) {
+    throw new Error('recipe seed must be an unsigned 32-bit integer');
+  }
+  const payload = { v: 1, config: normalized, seed: opts.seed >>> 0 };
+  return RECIPE_CODE_PREFIX + bytesToBase64Url(utf8ToBytes(JSON.stringify(payload)));
+}
+
+export function decodeRecipe(code) {
+  if (typeof code !== 'string') throw new Error('recipe code must be text');
+  const trimmed = code.trim();
+  if (trimmed.length === 0) throw new Error('recipe code is empty');
+  if (trimmed.length > RECIPE_CODE_MAX_LENGTH) throw new Error('recipe code is too long');
+  if (trimmed.indexOf(RECIPE_CODE_PREFIX) !== 0) throw new Error('unknown recipe code prefix');
+  const body = trimmed.slice(RECIPE_CODE_PREFIX.length);
+  if (!/^[A-Za-z0-9_-]+$/.test(body)) throw new Error('recipe code contains invalid characters');
+  let payload;
+  try {
+    const json = bytesToUtf8(base64UrlToBytes(body));
+    payload = JSON.parse(json);
+  } catch (error) {
+    throw new Error('recipe code cannot be decoded');
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('recipe payload must be an object');
+  }
+  const keys = Object.keys(payload);
+  for (const key of keys) {
+    if (key !== 'v' && key !== 'config' && key !== 'seed') {
+      throw new Error('recipe payload has an unknown field');
+    }
+  }
+  if (payload.v !== 1) throw new Error('unsupported recipe version');
+  if (!payload.config || typeof payload.config !== 'object' || Array.isArray(payload.config)) {
+    throw new Error('recipe config is missing');
+  }
+  if (!Number.isInteger(payload.seed) || payload.seed < 0 || payload.seed > 4294967295) {
+    throw new Error('recipe seed is invalid');
+  }
+  let config;
+  try {
+    config = normalizeConfig(payload.config);
+  } catch (error) {
+    throw new Error('recipe config is invalid: ' + (error && error.message ? error.message : String(error)));
+  }
+  if (config.mode === 'editor' || config.mode === 'daily') {
+    throw new Error('recipe mode is not shareable');
+  }
+  return { version: 1, config, seed: payload.seed >>> 0 };
+}
+
+export function createRecipeTemplates() {
+  const entries = [
+    ['classic-4', '经典 4×4', 'classic', {}, 2048],
+    ['score-20k', '分数冲刺 20,000', 'classic', { goal: { type: 'score', target: 20000 } }, 202601],
+    ['merge-50', '合并 50 次', 'classic', { goal: { type: 'merges', target: 50 } }, 202602],
+    ['timed-120', '限时 120 秒', 'timed', { size: 4 }, 202603],
+    ['endless-4', '无尽 4×4', 'endless', {}, 202604],
+    ['zen-4', '禅意 4×4', 'zen', {}, 202605],
+    ['survival-100', '生存 100 步', 'survival', {}, 202606],
+    ['quick-3', '3×3 速战', 'classic', { size: 3, goal: { type: 'tile', target: 512 } }, 202607],
+    ['wide-5', '5×5 宽盘', 'classic', { size: 5, goal: { type: 'tile', target: 4096 } }, 202608],
+    ['wide-6', '6×6 大盘', 'classic', { size: 6, goal: { type: 'tile', target: 8192 } }, 202609],
+  ];
+  return entries.map(([id, label, mode, options, seed]) => {
+    const config = createConfig(mode, { ...options, name: label });
+    return { id, label, seed, config, code: encodeRecipe(config, { seed }) };
   });
 }

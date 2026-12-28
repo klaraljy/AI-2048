@@ -8,14 +8,20 @@ import {
   buildBag,
   cloneCells,
   createConfig,
+  createRecipeTemplates,
+  decodeRecipe,
   decodeLevelCode,
+  effectiveSpawnWeights,
+  encodeRecipe,
   generateSeed,
   localDayKey,
   maxTileValue,
   normalizeConfig,
+  RECIPE_CODE_PREFIX,
   rotateCells,
   seedToUint32,
   slideBoard,
+  survivalTierFor,
   tileCount,
 } from '../web/js/creative-engine.js';
 import {
@@ -75,6 +81,9 @@ function setBoard(game, rows) {
   game.over = false;
   game.paused = false;
   game.nextId = 9000;
+  game.elapsedMs = 0;
+  game.pressureTier = 0;
+  game.zenClears = 0;
   game.queue = [
     { value: 2, wild: false },
     { value: 4, wild: false },
@@ -108,6 +117,16 @@ const quick = createConfig('classic', { size: 3 });
 check('3×3 快速预设默认目标 512', quick.size === 3 && quick.goal.target === 512);
 const sixteen = createConfig('classic', { spawn: { weights: [0, 0, 0, 100] } });
 check('2/4/8/16 生成权重可保存', sixteen.spawn.weights.join(',') === '0,0,0,100');
+const timed = createConfig('timed');
+check('限时预设：无目标、120 秒上限', timed.goal.type === 'none' && timed.goal.target === 0 && timed.limits.seconds === 120);
+const timedScored = createConfig('timed', { goal: { type: 'score', target: 5000 }, limits: { seconds: 60 } });
+check('限时可叠加分数目标与自定义时间', timedScored.goal.type === 'score' && timedScored.goal.target === 5000 && timedScored.limits.seconds === 60);
+const endless = createConfig('endless');
+check('无尽预设不设目标与限制', endless.goal.type === 'none' && endless.limits.moves === null && endless.limits.seconds === null);
+const zen = createConfig('zen');
+check('禅意预设不设目标与限制', zen.goal.type === 'none' && zen.goal.target === 0 && zen.limits.moves === null && zen.limits.seconds === null);
+const survival = createConfig('survival');
+check('生存预设：存活 100 步', survival.goal.type === 'survival' && survival.goal.target === 100);
 
 expectThrow('全零权重被拒绝', () => createConfig('classic', { spawn: { weights: [0, 0, 0, 0] } }));
 expectThrow('非法棋盘尺寸被拒绝', () => createConfig('classic', { size: 7 }));
@@ -238,6 +257,83 @@ const deadGame = forcedGame(createConfig('classic', { size: 3 }), [[2, 4, 2],[4,
 const deadEnd = deadGame.checkEnd();
 check('无合法移动判负', deadEnd.status === 'over' && deadGame.over);
 
+// 6.1 限时/无尽/禅意/生存的新目标与回合规则。
+const clockGame = CreativeGame.newGame(createConfig('timed', { limits: { seconds: 5 } }), { seed: 9 });
+const clockMove = clockGame.advanceClock(4999);
+check('限时未到上限不结束', clockMove.status === 'continue' && clockGame.over === false && clockGame.remainingMs() === 1);
+const clockExpired = clockGame.advanceClock(1);
+check('限时到点结束并返回 time', clockExpired.status === 'time' && clockExpired.expired === true && clockGame.over === true && clockGame.elapsedMs === 5000);
+check('限时结束后计时不再增长', clockGame.advanceClock(100).expired === false && clockGame.elapsedMs === 5000);
+const clockPausedGame = forcedGame(
+  createConfig('timed', { size: 3, goal: { type: 'score', target: 4 }, limits: { seconds: 30 }, spawn: { enabled: false } }),
+  [[2, 2, null], [null, null, null], [null, null, null]]
+);
+const timedWin = clockPausedGame.applyMove(0);
+const pausedAt = clockPausedGame.elapsedMs;
+check('限时目标达成后暂停计时', timedWin.status === 'won' && clockPausedGame.paused && clockPausedGame.elapsedMs === pausedAt && clockPausedGame.advanceClock(5000).status === 'paused');
+const timedUndo = clockPausedGame.undo();
+check('限时撤销不返还已流逝时间', timedUndo && clockPausedGame.elapsedMs === pausedAt && clockPausedGame.over === false);
+check('限时非法增量被拒绝', clockGame.advanceClock(-1).status === 'invalid');
+
+const zenDeadGame = forcedGame(
+  createConfig('zen', { size: 3, spawn: { weights: [100, 0, 0, 0] } }),
+  [[2, 4, 2], [4, 2, 4], [2, 4, 2]]
+);
+zenDeadGame.score = 123;
+zenDeadGame.moves = 7;
+const zenEnding = zenDeadGame.checkEnd();
+check(
+  '禅意模式无路可走时自动清盘而不判负',
+  zenEnding.status === 'zen-cleared' &&
+    zenEnding.cleared === true &&
+    zenDeadGame.over === false &&
+    zenDeadGame.zenClears === 1 &&
+    zenDeadGame.score === 123 &&
+    zenDeadGame.moves === 7 &&
+    zenDeadGame.getTileCount() === 2
+);
+check('禅意清盘后棋盘重新可走', zenDeadGame.hasLegalMoves() === true);
+const zenSave = CreativeGame.fromSave(JSON.parse(JSON.stringify(zenDeadGame.toSave())));
+check('禅意清盘次数随存档恢复', zenSave.zenClears === 1 && zenSave.over === false);
+
+const survivalConfig = createConfig('survival', { size: 3 });
+check(
+  '生存压力每 20 步升一级并封顶',
+  survivalTierFor(survivalConfig, 0) === 0 &&
+    survivalTierFor(survivalConfig, 19) === 0 &&
+    survivalTierFor(survivalConfig, 20) === 1 &&
+    survivalTierFor(survivalConfig, 45) === 2 &&
+    survivalTierFor(survivalConfig, 100000) === 12
+);
+check(
+  '生存压力提高 4/8/16 权重',
+  effectiveSpawnWeights(survivalConfig, 20).join(',') === '90,14,2,1' &&
+    effectiveSpawnWeights(survivalConfig, 40).join(',') === '90,18,4,2'
+);
+check('非生存模式不应用压力权重', effectiveSpawnWeights(createConfig('classic'), 100).join(',') === '90,10,0,0');
+const pressureGame = forcedGame(
+  createConfig('survival', { size: 3, goal: { type: 'survival', target: 100 }, spawn: { weights: [100, 0, 0, 0] } }),
+  [[2, 2, null], [null, null, null], [null, null, null]]
+);
+pressureGame.moves = 19;
+pressureGame.pressureTier = 0;
+const pressureBefore = JSON.stringify(pressureGame.toSave());
+const pressureMove = pressureGame.applyMove(0);
+check('第 20 步触发生存压力升级', pressureMove.moved === true && pressureMove.pressureUp === true && pressureGame.moves === 20 && pressureGame.pressureTier === 1);
+pressureGame.undo();
+check('撤销恢复生存压力等级与袋状态', pressureGame.pressureTier === 0 && JSON.stringify(pressureGame.toSave()) === pressureBefore);
+
+const noGoalGame = forcedGame(
+  createConfig('endless', { size: 3, spawn: { weights: [100, 0, 0, 0] } }),
+  [[2, 2, null], [null, null, null], [null, null, null]]
+);
+const endlessMove = noGoalGame.applyMove(0);
+check('无尽模式不因目标暂停/结束', endlessMove.status === 'continue' && noGoalGame.won === false && noGoalGame.over === false);
+const noGoalChange = noGoalGame.setGoal('score', 100);
+check('可把无目标改为分数目标', noGoalChange && noGoalGame.config.goal.type === 'score' && noGoalGame.config.goal.target === 100);
+const noneGoal = noGoalGame.setGoal('none', 0);
+check('可改回无目标并清除胜利状态', noneGoal && noGoalGame.config.goal.type === 'none' && noGoalGame.config.goal.target === 0 && noGoalGame.won === false);
+
 // 7. 生成参数：预告、权重、均衡袋、16。
 const previewGame = forcedGame(createConfig('classic', { size: 3, spawn: { preview: 1 } }), [[2, 2, null],[null, null, null],[null, null, null]]);
 previewGame.setPreviewCount(1);
@@ -313,8 +409,107 @@ expectThrow('负数分数存档被拒绝', () => {
 const badHistory = JSON.parse(savedText);
 badHistory.history = [{ cells: [] }, null];
 check('坏历史记录不会阻止当前局恢复（撤销历史降级为空）', CreativeGame.fromSave(badHistory).history.length === 0);
+const legacySave = JSON.parse(savedText);
+delete legacySave.pressureTier;
+delete legacySave.zenClears;
+for (const snapshot of legacySave.history) {
+  delete snapshot.pressureTier;
+  delete snapshot.zenClears;
+}
+const legacyLoaded = CreativeGame.fromSave(legacySave);
+check(
+  '旧存档缺少压力/清盘字段时补默认值',
+  legacyLoaded.pressureTier === 0 && legacyLoaded.zenClears === 0 && legacyLoaded.score === saveGame.score
+);
 
-// 10. BFS 关卡校验/星级。
+// 10. 配方码：完整配置 + 公开种子、严格校验、固定种子重放。
+const recipeConfig = createConfig('classic', {
+  name: '测试配方',
+  size: 3,
+  goal: { type: 'score', target: 5000 },
+  spawn: { weights: [55, 25, 15, 5], mode: 'bag' },
+  limits: { moves: 80 },
+});
+const recipeCode = encodeRecipe(recipeConfig, { seed: 12345 });
+const decodedRecipe = decodeRecipe(recipeCode);
+check(
+  '配方码可逆（含中文名、分数目标、权重/牌库/限制与种子）',
+  decodedRecipe.seed === 12345 &&
+    decodedRecipe.config.name === '测试配方' &&
+    decodedRecipe.config.goal.type === 'score' &&
+    decodedRecipe.config.goal.target === 5000 &&
+    decodedRecipe.config.spawn.weights.join(',') === '55,25,15,5' &&
+    decodedRecipe.config.limits.moves === 80
+);
+const recipePayloadJson = Buffer.from(
+  recipeCode
+    .slice(RECIPE_CODE_PREFIX.length)
+    .replace(/-/g, '+')
+    .replace(/_/g, '/'),
+  'base64'
+).toString('utf8');
+const recipePayload = JSON.parse(recipePayloadJson);
+check(
+  '配方码只含版本/配置/公开种子，不含设置/历史/棋盘',
+  Object.keys(recipePayload).sort().join(',') === 'config,seed,v' &&
+    !('history' in recipePayload) &&
+    !('equalWeights' in recipePayload.config) &&
+    !('moveLimit' in recipePayload.config) &&
+    !('cells' in recipePayload.config)
+);
+const recipeA = CreativeGame.newGame(decodedRecipe.config, { seed: decodedRecipe.seed });
+const recipeB = CreativeGame.newGame(decodedRecipe.config, { seed: decodedRecipe.seed });
+check('同一配方码按固定种子重放得到相同开局', JSON.stringify(recipeA.toSave()) === JSON.stringify(recipeB.toSave()));
+expectThrow('配方码拒绝非整数种子', () => encodeRecipe(recipeConfig, { seed: 1.5 }));
+expectThrow('配方码拒绝缺失种子', () => encodeRecipe(recipeConfig, {}));
+expectThrow('自制关卡不走配方码', () => encodeRecipe(createConfig('editor'), { seed: 1 }));
+expectThrow('每日挑战不走配方码', () => encodeRecipe(createConfig('daily'), { seed: 1 }));
+function recipeWithPayload(payload) {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return RECIPE_CODE_PREFIX + body;
+}
+expectThrow('空配方码被拒绝', () => decodeRecipe(''));
+expectThrow('超长配方码被拒绝', () => decodeRecipe(RECIPE_CODE_PREFIX + 'A'.repeat(5000)));
+expectThrow('配方码前缀错误被拒绝', () => decodeRecipe('C2.' + recipeCode.slice(3)));
+expectThrow('配方码非法字符被拒绝', () => decodeRecipe(recipeCode + '!'));
+expectThrow('配方码坏 Base64 被拒绝', () => decodeRecipe(RECIPE_CODE_PREFIX + 'abc'));
+expectThrow('配方码未知字段被拒绝', () =>
+  decodeRecipe(recipeWithPayload({ v: 1, config: normalizeConfig(recipeConfig), seed: 1, extra: true }))
+);
+expectThrow('配方码版本不符被拒绝', () =>
+  decodeRecipe(recipeWithPayload({ v: 2, config: normalizeConfig(recipeConfig), seed: 1 }))
+);
+expectThrow('配方码缺失配置被拒绝', () => decodeRecipe(recipeWithPayload({ v: 1, seed: 1 })));
+expectThrow('配方码非法种子被拒绝', () =>
+  decodeRecipe(recipeWithPayload({ v: 1, config: normalizeConfig(recipeConfig), seed: -1 }))
+);
+expectThrow('配方码非法规则配置被拒绝', () =>
+  decodeRecipe(recipeWithPayload({ v: 1, config: { ...normalizeConfig(recipeConfig), size: 7 }, seed: 1 }))
+);
+const templates = createRecipeTemplates();
+check(
+  '预设配方模板全部可解码并带固定种子',
+  templates.length >= 10 &&
+    templates.every((template) => {
+      const decoded = decodeRecipe(template.code);
+      return decoded.seed === template.seed && decoded.config.mode === template.config.mode;
+    })
+);
+check(
+  '配方模板覆盖目标/限时/无尽/禅意/生存与 3/4/5/6 棋盘',
+  templates.some((template) => template.config.goal.type === 'score') &&
+    templates.some((template) => template.config.goal.type === 'merges') &&
+    ['timed', 'endless', 'zen', 'survival'].every((mode) =>
+      templates.some((template) => template.config.mode === mode)
+    ) &&
+    [3, 4, 5, 6].every((size) => templates.some((template) => template.config.size === size))
+);
+
+// 11. BFS 关卡校验/星级。
 check('BFS 找到一步合并到 4', solvePuzzle(makeCells([[null, null, 2, 2],[null, null, null, null],[null, null, null, null],[null, null, null, null]], 4), 4, { size: 4 }) === '0');
 check('已经达到目标返回空路线', solvePuzzle(makeCells([[4, null, null, null],[null, null, null, null],[null, null, null, null],[null, null, null, null]], 4), 4, { size: 4 }) === '');
 check('BFS 不用于不支持尺寸（返回未找到）', solvePuzzle(makeCells([[2, 2, null],[null, null, null],[null, null, null]], 3), 4) === null);

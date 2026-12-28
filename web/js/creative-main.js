@@ -9,14 +9,22 @@ import {
   EQUAL_SPAWN_VALUES,
   FIB_SEQUENCE,
   FIB_SPAWN_VALUES,
+  GOAL_TYPES,
   GOAL_VALUES,
+  MERGE_GOALS,
   MODE_IDS,
   MODE_LABELS,
   MODE_NOTES,
   Rng,
+  SCORE_GOALS,
   SPAWN_PRESETS,
+  SURVIVAL_GOALS,
+  TIME_LIMITS,
   createConfig,
+  createRecipeTemplates,
+  decodeRecipe,
   decodeLevelCode,
+  encodeRecipe,
   generateSeed,
   localDayKey,
   seedToUint32,
@@ -30,18 +38,22 @@ import { readCapabilities, installCapabilityClasses } from './capabilities.js';
 import { installSelectMenuDismiss, setupSelectMenu } from './select-menu.js';
 import { Sound } from './sound.js';
 import {
+  ACHIEVEMENTS,
+  clearCreativeRecords,
   clearCreativeSave,
   createRecordKey,
   getBestScore,
   loadCreativeCollection,
+  loadCreativeRecipes,
   loadCreativeRecords,
   loadCreativeSave,
   loadCreativeSettings,
-  noteBestScore,
   saveCreativeCollection,
+  saveCreativeRecipes,
   saveCreativeSave,
   saveCreativeRecords,
   saveCreativeSettings,
+  syncCreativeRun,
 } from './creative-storage.js';
 
 const MODE_SHORT_LABELS = {
@@ -55,6 +67,10 @@ const MODE_SHORT_LABELS = {
   wild: '万能',
   ice: '冰冻',
   editor: '自制',
+  timed: '限时',
+  endless: '无尽',
+  zen: '禅意',
+  survival: '生存',
 };
 
 const DIRECTION_KEYS = {
@@ -108,6 +124,8 @@ const el = {
   newGame: document.getElementById('new-game'),
   undo: document.getElementById('undo'),
   labOpen: document.getElementById('lab-open'),
+  recipesOpen: document.getElementById('recipes-open'),
+  statsOpen: document.getElementById('stats-open'),
   mute: document.getElementById('mute'),
   ruleSummary: document.getElementById('rule-summary'),
   stepSummary: document.getElementById('step-summary'),
@@ -120,6 +138,8 @@ const el = {
   maxTile: document.getElementById('max-tile'),
   limitRow: document.getElementById('limit-row'),
   limitSteps: document.getElementById('limit-steps'),
+  timeRow: document.getElementById('time-row'),
+  timeLimit: document.getElementById('time-limit'),
   editorPanel: document.getElementById('editor-panel'),
   editorInfo: document.getElementById('editor-info'),
   editTool: document.getElementById('edit-tool'),
@@ -154,6 +174,22 @@ const el = {
   spawnMode: document.getElementById('spawn-mode'),
   previewCount: document.getElementById('preview-count'),
   bagNote: document.getElementById('bag-note'),
+  recipesModal: document.getElementById('recipes-modal'),
+  recipesClose: document.getElementById('recipes-close'),
+  recipeTemplates: document.getElementById('recipe-templates'),
+  recipeList: document.getElementById('recipe-list'),
+  recipeCopy: document.getElementById('recipe-copy'),
+  recipeSave: document.getElementById('recipe-save'),
+  recipeImport: document.getElementById('recipe-import'),
+  recipeUse: document.getElementById('recipe-use'),
+  recipeShare: document.getElementById('recipe-share'),
+  recipeDelete: document.getElementById('recipe-delete'),
+  recipeNote: document.getElementById('recipe-note'),
+  recordsModal: document.getElementById('records-modal'),
+  recordsClose: document.getElementById('records-close'),
+  recordsSummary: document.getElementById('records-summary'),
+  achievementsList: document.getElementById('achievements-list'),
+  recordsClear: document.getElementById('records-clear'),
   inputModal: document.getElementById('input-modal'),
   inputTitle: document.getElementById('input-title'),
   inputHelp: document.getElementById('input-help'),
@@ -166,6 +202,7 @@ let settings = loadCreativeSettings(localStorage);
 let game = null;
 let collection = loadCreativeCollection(localStorage);
 let records = loadCreativeRecords(localStorage);
+let recipes = loadCreativeRecipes(localStorage);
 const sound = new Sound();
 let gridState = { key: '', cells: [] };
 let tileNodes = new Map();
@@ -178,6 +215,10 @@ let weightInputs = [];
 let weightOutputs = [];
 let weightLabels = [];
 let presetButtons = [];
+let currentRunToken = '';
+let timerLast = 0;
+let timerDisplaySecond = -1;
+const recipeTemplates = createRecipeTemplates();
 
 function escapeHtml(value) {
   return String(value)
@@ -220,7 +261,30 @@ function isModalShown(modal) {
 }
 
 function anyModalShown() {
-  return isModalShown(el.rulesModal) || isModalShown(el.labModal) || isModalShown(el.inputModal);
+  return (
+    isModalShown(el.rulesModal) ||
+    isModalShown(el.labModal) ||
+    isModalShown(el.recipesModal) ||
+    isModalShown(el.recordsModal) ||
+    isModalShown(el.inputModal)
+  );
+}
+
+function monotonicNow() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
+function makeRunToken() {
+  return String(Date.now()) + '-' + Math.floor(Math.random() * 4294967296).toString(36);
+}
+
+function formatClock(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
 }
 
 function updateMuteUi() {
@@ -243,15 +307,55 @@ function currentWeights() {
   return (merge === 'fibonacci' ? settings.fibWeights : settings.equalWeights).slice();
 }
 
-function normalGoalOptions() {
-  return GOAL_VALUES.slice();
+function goalOptionValue(type, target) {
+  return type === 'tile' ? String(target) : type + ':' + String(target);
+}
+
+function goalOptionLabel(type, target) {
+  if (type === 'tile') return '合成 ' + target;
+  if (type === 'score') return '分数 ' + target;
+  if (type === 'merges') return '合并 ' + target + ' 次';
+  if (type === 'survival') return '存活 ' + target + ' 步';
+  return '不设目标 ∞';
+}
+
+function allowedGoalTypesFor(mode) {
+  if (mode === 'daily' || mode === 'fibonacci' || mode === 'editor') return ['tile'];
+  if (mode === 'endless' || mode === 'zen') return ['none'];
+  return ['tile', 'score', 'merges', 'survival', 'none'];
+}
+
+function defaultGoalForMode(mode, size) {
+  if (mode === 'daily') return { type: 'tile', target: 2048 };
+  if (mode === 'fibonacci') return { type: 'tile', target: 2584 };
+  if (mode === 'survival') return { type: 'survival', target: 100 };
+  if (mode === 'endless' || mode === 'zen' || mode === 'timed') return { type: 'none', target: 0 };
+  if (mode === 'editor') {
+    return {
+      type: 'tile',
+      target: GOAL_VALUES.indexOf(settings.goal) !== -1 ? settings.goal : size === 3 ? 512 : 2048,
+    };
+  }
+  return { type: 'tile', target: size === 3 ? 512 : 2048 };
 }
 
 function clampStoredGoal() {
-  if (settings.mode === 'fibonacci' || settings.mode === 'daily' || settings.mode === 'editor') {
+  const allowed = allowedGoalTypesFor(settings.mode);
+  if (GOAL_TYPES.indexOf(settings.goalType) === -1 || allowed.indexOf(settings.goalType) === -1) {
+    const fallback = defaultGoalForMode(settings.mode, settings.size);
+    settings.goalType = fallback.type;
+    settings.goal = fallback.target;
+  }
+  if (settings.goalType === 'none') {
+    settings.goal = 0;
     return;
   }
-  if (GOAL_VALUES.indexOf(settings.goal) === -1) settings.goal = 2048;
+  settings.goal = Number(settings.goal);
+  if (!Number.isFinite(settings.goal) || settings.goal <= 0) {
+    const fallback = defaultGoalForMode(settings.mode, settings.size);
+    settings.goalType = fallback.type;
+    settings.goal = fallback.target;
+  }
 }
 
 function buildConfigFromSettings() {
@@ -259,12 +363,28 @@ function buildConfigFromSettings() {
   const size = mode === 'daily' ? 4 : settings.size;
   const merge = modeMerge(mode);
   const weights = currentWeights();
-  const goalTarget =
-    mode === 'daily' ? 2048 : mode === 'fibonacci' ? 2584 : settings.goal;
+  let goalType = settings.goalType;
+  let goalTarget = settings.goal;
+  if (mode === 'daily') {
+    goalType = 'tile';
+    goalTarget = 2048;
+  } else if (mode === 'fibonacci') {
+    goalType = 'tile';
+    goalTarget = 2584;
+  } else if (mode === 'endless' || mode === 'zen' || mode === 'timed') {
+    if (mode !== 'timed' || allowedGoalTypesFor(mode).indexOf(goalType) === -1) {
+      goalType = 'none';
+      goalTarget = 0;
+    }
+  } else if (mode === 'survival' && allowedGoalTypesFor(mode).indexOf(goalType) === -1) {
+    goalType = 'survival';
+    goalTarget = 100;
+  }
+  if (goalType === 'none') goalTarget = 0;
   const overrides = {
     size,
     merge,
-    goal: { type: 'tile', target: goalTarget },
+    goal: { type: goalType, target: goalTarget },
     spawn: {
       mode: settings.spawnMode,
       weights,
@@ -273,6 +393,7 @@ function buildConfigFromSettings() {
     },
     limits: {
       moves: mode === 'limit' || mode === 'editor' ? settings.moveLimit : null,
+      seconds: mode === 'timed' ? settings.timeLimit : null,
     },
   };
   return createConfig(mode, overrides);
@@ -284,12 +405,15 @@ function syncSettingsFromGame(loadedGame) {
   settings.mode = config.mode;
   if (config.mode === 'daily') {
     settings.size = 4;
+    settings.goalType = 'tile';
+    settings.goal = 2048;
   } else {
     settings.size = config.size;
-    if (
-      (config.mode === 'editor' || config.mode !== 'fibonacci') &&
-      config.goal.type === 'tile'
-    ) {
+    if (config.mode === 'editor' || config.mode === 'fibonacci') {
+      settings.goalType = 'tile';
+      settings.goal = config.goal.target;
+    } else {
+      settings.goalType = config.goal.type;
       settings.goal = config.goal.target;
     }
     if (config.mode !== 'editor') {
@@ -308,10 +432,7 @@ function syncSettingsFromGame(loadedGame) {
     ) {
       settings.moveLimit = config.limits.moves;
     }
-  }
-  if (settings.mode !== 'editor') {
-    // Keep the editor target readable in the normal goal select after switching away.
-    if (settings.goal === undefined) settings.goal = 2048;
+    if (config.limits.seconds !== null) settings.timeLimit = config.limits.seconds;
   }
   clampStoredGoal();
 }
@@ -321,7 +442,10 @@ function saveSettings() {
 }
 
 function saveGame() {
-  if (game) saveCreativeSave(localStorage, game.toSave());
+  if (!game) return;
+  const saved = game.toSave();
+  saved.runToken = currentRunToken;
+  saveCreativeSave(localStorage, saved);
 }
 
 function currentRecordKey() {
@@ -333,15 +457,36 @@ function currentRecordKey() {
 }
 
 function updateBestScore() {
+  recordCurrentRun();
+}
+
+function recordCurrentRun() {
   if (!game) return;
   if (game.config.mode === 'editor' && game.editing) return;
+  if (!currentRunToken) currentRunToken = makeRunToken();
   const key = currentRecordKey();
   if (!key) return;
-  const current = getBestScore(records, key);
-  if (game.score > current) {
-    records = noteBestScore(records, key, game.score);
-    saveCreativeRecords(localStorage, records);
-  }
+  records = syncCreativeRun(records, key, currentRunToken, {
+    mode: game.config.mode,
+    size: game.config.size,
+    goalType: game.config.goal.type,
+    goalTarget: game.config.goal.target,
+    merge: game.config.merge,
+    spawnMode: game.config.spawn.mode,
+    weights: game.config.spawn.weights,
+    preview: game.config.spawn.preview,
+    limitMoves: game.config.limits.moves || 0,
+    limitSeconds: game.config.limits.seconds || 0,
+    wallCount: game.config.walls.length,
+    name: game.config.name,
+    activeCode: game.activeCode,
+    score: game.score,
+    moves: game.moves,
+    maxTile: game.getMaxTile(),
+    won: game.won,
+    elapsedMs: game.elapsedMs,
+  });
+  saveCreativeRecords(localStorage, records);
 }
 
 function readBestForCurrent() {
@@ -543,8 +688,25 @@ function stepSummary() {
     const limit = config.limits.moves === null ? 0 : config.limits.moves;
     return '挑战中 · 剩余 ' + Math.max(0, limit - game.moves) + ' 步';
   }
+  if (config.limits.seconds !== null) {
+    return '剩余 ' + formatClock(game.remainingMs());
+  }
   if (config.limits.moves !== null) {
     return '剩余 ' + Math.max(0, config.limits.moves - game.moves) + ' 步';
+  }
+  const goal = config.goal;
+  if (config.mode === 'survival') {
+    const targetText = goal.type === 'survival' ? '存活 ' + goal.target + ' 步' : goalOptionLabel(goal.type, goal.target);
+    return targetText + ' · 压力 ' + (game.pressureTier + 1);
+  }
+  if (goal.type === 'score') return '目标 ' + goal.target + ' 分';
+  if (goal.type === 'merges') return '目标 ' + goal.target + ' 次合并';
+  if (goal.type === 'survival') return '存活 ' + goal.target + ' 步';
+  if (goal.type === 'none') {
+    if (config.mode === 'endless') return '无尽模式';
+    if (config.mode === 'zen') return '无失败 · 自动清盘';
+    if (config.mode === 'timed') return '限时高分';
+    return '不设目标';
   }
   if (config.mode === 'daily') return '每日种子 ' + game.dayKey;
   if (config.modifiers.doubleSpawn) return '每步生成 ×2';
@@ -553,7 +715,7 @@ function stepSummary() {
   if (config.modifiers.ice) return '冰冻方块';
   if (config.merge === 'fibonacci') return '合成数列';
   if (config.walls.length > 0) return '固定石块';
-  return '自由模式';
+  return '目标 ' + goal.target;
 }
 
 function ruleSummary() {
@@ -590,24 +752,39 @@ function lockControl(control, select, locked) {
 
 function refreshGoalSelect() {
   const mode = settings.mode;
-  let options;
-  let target;
-  if (mode === 'daily') {
-    options = [2048];
-    target = 2048;
-  } else if (mode === 'fibonacci') {
-    options = [2584];
-    target = 2584;
-  } else {
-    options = normalGoalOptions();
-    target = settings.goal;
-    if (options.indexOf(target) === -1) options.push(target);
-    options.sort((a, b) => a - b);
+  const allowed = allowedGoalTypesFor(mode);
+  if (allowed.indexOf(settings.goalType) === -1) {
+    const fallback = defaultGoalForMode(mode, settings.size);
+    settings.goalType = fallback.type;
+    settings.goal = fallback.target;
   }
+  const options = [];
+  for (const type of allowed) {
+    let targets;
+    if (type === 'tile') {
+      if (mode === 'daily') targets = [2048];
+      else if (mode === 'fibonacci') targets = [2584];
+      else targets = GOAL_VALUES.slice();
+    } else if (type === 'score') targets = SCORE_GOALS.slice();
+    else if (type === 'merges') targets = MERGE_GOALS.slice();
+    else if (type === 'survival') targets = SURVIVAL_GOALS.slice();
+    else targets = [0];
+    if (type === settings.goalType && targets.indexOf(settings.goal) === -1) {
+      targets.push(settings.goal);
+      if (type === 'tile') targets.sort((a, b) => a - b);
+    }
+    for (const target of targets) {
+      options.push({
+        value: goalOptionValue(type, target),
+        label: goalOptionLabel(type, target),
+      });
+    }
+  }
+  const target = goalOptionValue(settings.goalType, settings.goal);
   fillSelect(
     el.goal,
-    options.map((value) => ({ value: String(value), label: String(value) })),
-    String(target)
+    options,
+    target
   );
 }
 
@@ -622,6 +799,17 @@ function ensureLimitOption(value) {
   el.limitSteps.appendChild(option);
 }
 
+function ensureTimeOption(value) {
+  const text = String(value);
+  for (const option of el.timeLimit.options) {
+    if (option.value === text) return;
+  }
+  const option = document.createElement('option');
+  option.value = text;
+  option.textContent = text + ' 秒';
+  el.timeLimit.appendChild(option);
+}
+
 function updateRuleUi() {
   if (!game) return;
   const mode = settings.mode;
@@ -632,15 +820,21 @@ function updateRuleUi() {
   const goalLocked =
     mode === 'daily' ||
     mode === 'fibonacci' ||
+    mode === 'endless' ||
+    mode === 'zen' ||
     (mode === 'editor' && game.config.mode === 'editor' && !game.editing);
   lockControl(el.ctlGoal, el.goal, goalLocked);
   el.limitRow.hidden = !(mode === 'limit' || mode === 'editor');
+  el.timeRow.hidden = mode !== 'timed';
   el.editorPanel.hidden = mode !== 'editor';
   el.labOpen.disabled = mode === 'daily' || mode === 'editor';
   const limit =
     game.config.limits.moves !== null ? game.config.limits.moves : settings.moveLimit;
   ensureLimitOption(limit);
   el.limitSteps.value = String(limit);
+  const timeLimit = game.config.limits.seconds !== null ? game.config.limits.seconds : settings.timeLimit;
+  ensureTimeOption(timeLimit);
+  el.timeLimit.value = String(timeLimit);
   el.editTool.value = settings.editTool;
   el.genDiff.value = settings.genDiff;
   el.editPlay.textContent = game.editing ? '开始挑战 ▶' : '返回编辑 ✎';
@@ -671,11 +865,11 @@ function hideOverlay() {
   el.overlay.classList.remove('show');
 }
 
-function showOverlay(title, text, canContinue) {
+function showOverlay(title, text, canContinue, allowUndo) {
   el.overlayTitle.textContent = title;
   el.overlayText.textContent = text;
   el.overlayContinue.hidden = !canContinue;
-  el.overlayUndo.hidden = !game || game.history.length === 0;
+  el.overlayUndo.hidden = allowUndo === false || !game || game.history.length === 0;
   el.overlay.classList.add('show');
 }
 
@@ -687,6 +881,7 @@ function winOverlayText() {
   else if (goal.type === 'score') text = '已达到目标 ' + goal.target + ' 分。';
   else if (goal.type === 'merges') text = '已完成 ' + goal.target + ' 次合并。';
   else if (goal.type === 'survival') text = '已撑过 ' + goal.target + ' 步。';
+  if (game.config.limits.seconds !== null) text += ' 用时 ' + formatClock(game.elapsedMs) + '。';
   if (game.config.mode === 'editor' && game.activeCode) {
     const limit = game.config.limits.moves === null ? 0 : game.config.limits.moves;
     const stars = starRating(game.moves, game.optimalMoves, limit);
@@ -714,7 +909,7 @@ function refreshOverlay() {
   if (lastEndStatus === 'moves') {
     showOverlay('挑战结束', '步数用完了。调整策略再试一次。', false);
   } else if (lastEndStatus === 'time') {
-    showOverlay('时间到', '时间用完了。调整策略再试一次。', false);
+    showOverlay('时间到', '时间用完了。调整策略再试一次。', false, false);
   } else {
     showOverlay('棋盘已满', '没有可移动的方向了。撤销一步或重新挑战。', false);
   }
@@ -793,6 +988,45 @@ function currentEditorCode() {
   return game.levelCode();
 }
 
+function timerTick() {
+  const now = monotonicNow();
+  if (!game) {
+    timerLast = now;
+    return;
+  }
+  if (
+    document.hidden ||
+    game.over ||
+    game.paused ||
+    game.editing ||
+    game.config.limits.seconds === null
+  ) {
+    timerLast = now;
+    return;
+  }
+  const delta = timerLast > 0 ? now - timerLast : 0;
+  timerLast = now;
+  if (!(delta > 0)) return;
+  const result = game.advanceClock(delta);
+  if (result.expired) {
+    lastEndStatus = 'time';
+    timerDisplaySecond = 0;
+    updateBestScore();
+    refreshButtons();
+    updateHud();
+    refreshOverlay();
+    saveGame();
+    showNotice('时间到。');
+    return;
+  }
+  const remaining = game.remainingMs();
+  const second = remaining === null ? null : Math.ceil(remaining / 1000);
+  if (second !== timerDisplaySecond) {
+    timerDisplaySecond = second;
+    el.stepSummary.textContent = stepSummary();
+  }
+}
+
 function handleMoveResult(result) {
   if (!game) return;
   if (result.status === 'won' && game.config.mode === 'editor') {
@@ -802,9 +1036,15 @@ function handleMoveResult(result) {
     lastEndStatus = 'won';
   } else if (result.status === 'moves' || result.status === 'time' || result.status === 'over') {
     lastEndStatus = result.status;
+  } else if (result.status === 'zen-cleared') {
+    lastEndStatus = '';
+    showNotice('禅意模式：无路可走，已自动清盘，累计分数与步数保留。');
   } else {
     lastEndStatus = '';
     if (result.status === 'thawed') showNotice('冰冻方块已自动解冻。');
+  }
+  if (result.pressureUp) {
+    showNotice('生存压力升级：等级 ' + (game.pressureTier + 1) + '，4/8/16 生成权重上升。');
   }
   updateBestScore();
   refreshButtons();
@@ -836,6 +1076,7 @@ function undoMove() {
   editorRouteText = '';
   resetBoardView();
   sound.play('undo');
+  timerLast = monotonicNow();
   updateBestScore();
   refreshAll({ instant: true });
   saveGame();
@@ -844,6 +1085,7 @@ function undoMove() {
 function continueAfterWin() {
   if (!game || !game.continueGame()) return;
   lastEndStatus = '';
+  timerLast = monotonicNow();
   hideOverlay();
   refreshAll({ instant: false });
   saveGame();
@@ -855,6 +1097,9 @@ function startNewGame(options) {
   const dayKey = config.mode === 'daily' ? localDayKey() : '';
   const seed = config.mode === 'daily' ? seedToUint32(dayKey) : undefined;
   game = CreativeGame.newGame(config, { seed, dayKey });
+  currentRunToken = makeRunToken();
+  timerLast = monotonicNow();
+  timerDisplaySecond = -1;
   editorOptimalMoves = 0;
   editorRouteText = '';
   lastEndStatus = '';
@@ -862,9 +1107,27 @@ function startNewGame(options) {
   syncSettingsFromGame(game);
   saveSettings();
   resetBoardView();
+  updateBestScore();
   refreshAll({ instant: true });
   saveGame();
   if (opts.notice) showNotice(opts.notice);
+}
+
+function deriveEndStatus() {
+  if (!game || !game.over) return '';
+  if (
+    game.config.limits.seconds !== null &&
+    game.elapsedMs >= game.config.limits.seconds * 1000
+  ) {
+    return 'time';
+  }
+  if (
+    game.config.limits.moves !== null &&
+    game.moves >= game.config.limits.moves
+  ) {
+    return 'moves';
+  }
+  return 'over';
 }
 
 function restoreSavedGame() {
@@ -877,13 +1140,20 @@ function restoreSavedGame() {
   try {
     const loaded = CreativeGame.fromSave(raw);
     game = loaded;
+    currentRunToken =
+      typeof raw.runToken === 'string' && raw.runToken.length > 0 && raw.runToken.length <= 80
+        ? raw.runToken
+        : makeRunToken();
+    timerLast = monotonicNow();
+    timerDisplaySecond = -1;
     syncSettingsFromGame(game);
     editorOptimalMoves = game.config.mode === 'editor' ? game.optimalMoves : 0;
     editorRouteText = '';
-    lastEndStatus = game.over ? 'over' : game.paused ? 'won' : '';
+    lastEndStatus = game.over ? deriveEndStatus() : game.paused ? 'won' : '';
     hideOverlay();
     saveSettings();
     resetBoardView();
+    updateBestScore();
     refreshAll({ instant: true });
     showNotice('已恢复上次创造工坊进度。');
     return true;
@@ -897,6 +1167,33 @@ function setMode(nextMode) {
   if (MODE_IDS.indexOf(nextMode) === -1) return;
   settings.mode = nextMode;
   if (nextMode === 'daily') settings.size = 4;
+  const size = nextMode === 'daily' ? 4 : settings.size;
+  if (nextMode === 'daily') {
+    settings.goalType = 'tile';
+    settings.goal = 2048;
+  } else if (nextMode === 'fibonacci') {
+    settings.goalType = 'tile';
+    settings.goal = 2584;
+  } else if (nextMode === 'editor') {
+    if (settings.goalType !== 'tile' || GOAL_VALUES.indexOf(settings.goal) === -1) {
+      settings.goalType = 'tile';
+      settings.goal = size === 3 ? 512 : 2048;
+    }
+  } else if (nextMode === 'endless' || nextMode === 'zen' || nextMode === 'timed') {
+    settings.goalType = 'none';
+    settings.goal = 0;
+  } else if (nextMode === 'survival') {
+    settings.goalType = 'survival';
+    settings.goal = 100;
+  } else {
+    if (settings.goalType === 'survival' || settings.goalType === 'none') {
+      settings.goalType = 'tile';
+      settings.goal = size === 3 ? 512 : 2048;
+    }
+    if (settings.goalType === 'tile' && GOAL_VALUES.indexOf(settings.goal) === -1) {
+      settings.goal = size === 3 ? 512 : 2048;
+    }
+  }
   clampStoredGoal();
   saveSettings();
   startNewGame();
@@ -911,6 +1208,7 @@ function setBoardSize(nextSize) {
     size === 3 &&
     settings.mode !== 'editor' &&
     settings.mode !== 'fibonacci' &&
+    settings.goalType === 'tile' &&
     [128, 256, 512].indexOf(settings.goal) === -1
   ) {
     settings.goal = 512;
@@ -922,17 +1220,32 @@ function setBoardSize(nextSize) {
 
 function setGoal(nextGoal) {
   if (settings.mode === 'daily' || settings.mode === 'fibonacci') return;
+  if (settings.mode === 'endless' || settings.mode === 'zen') return;
   if (settings.mode === 'editor' && game && !game.editing) return;
-  const target = Number(nextGoal);
-  if (!Number.isFinite(target) || target <= 0) return;
+  const raw = String(nextGoal);
+  let type;
+  let target;
+  if (raw.indexOf(':') !== -1) {
+    const parts = raw.split(':');
+    type = parts[0];
+    target = Number(parts[1]);
+  } else {
+    type = settings.mode === 'survival' ? 'survival' : 'tile';
+    target = Number(raw);
+  }
+  if (allowedGoalTypesFor(settings.mode).indexOf(type) === -1) return;
+  if (type === 'none') target = 0;
+  if (type !== 'none' && (!Number.isFinite(target) || target <= 0)) return;
+  settings.goalType = type;
   settings.goal = target;
   saveSettings();
   if (game) {
-    game.setGoalTarget(target);
+    if (!game.setGoal(type, target)) return;
     if (settings.mode === 'editor' && game.editing) {
       editorOptimalMoves = 0;
       editorRouteText = '';
     }
+    timerLast = monotonicNow();
     if (!game.over) lastEndStatus = '';
     updateBestScore();
     saveGame();
@@ -940,6 +1253,20 @@ function setGoal(nextGoal) {
     updateHud();
     refreshOverlay();
   } else {
+    startNewGame();
+  }
+}
+
+function setTimeLimit(nextLimit) {
+  const limit = Number(nextLimit);
+  if (!Number.isFinite(limit) || limit <= 0) return;
+  settings.timeLimit = limit;
+  saveSettings();
+  if (settings.mode === 'timed') {
+    startNewGame();
+    return;
+  }
+  if (game && game.config.limits.seconds !== null) {
     startNewGame();
   }
 }
@@ -1054,10 +1381,15 @@ function updateLabUi() {
   el.spawnMode.value = settings.spawnMode;
   el.previewCount.value = String(settings.preview);
   const total = weights.reduce((sum, value) => sum + value, 0) || 1;
-  el.bagNote.textContent =
+  const bagBase =
     settings.spawnMode === 'bag'
       ? '均衡牌库：按当前权重的比例预先组成 100 张牌并逐张抽取；撤销/恢复会连牌库和随机状态一起恢复。'
       : '独立随机：每次按权重抽一块。权重不必凑成 100，显示值为归一化百分比。';
+  el.bagNote.textContent =
+    bagBase +
+    (settings.mode === 'survival'
+      ? ' 生存压力每 20 步额外增加 4/8/16 的生成权重（最高 12 级）；牌库模式在升级时按新权重重建牌库。'
+      : '');
   el.labNote.textContent =
     '当前用 ' + values.join(' / ') + ' 作为候选。权重至少保留一种；全部为 0 会被拒绝。';
   for (const entry of presetButtons) {
@@ -1112,7 +1444,10 @@ function buildRulesHtml() {
       '×' +
       config.size +
       '，目标 ' +
-      config.goal.target +
+      goalOptionLabel(config.goal.type, config.goal.target) +
+      (config.limits.seconds !== null ? '，时间上限 ' + config.limits.seconds + ' 秒' : '') +
+      (config.limits.moves !== null ? '，步数上限 ' + config.limits.moves : '') +
+      (config.mode === 'survival' ? '，压力等级 ' + (game.pressureTier + 1) : '') +
       '。</li>' +
       '<li>生成候选：' +
       (config.merge === 'fibonacci'
@@ -1135,6 +1470,8 @@ function buildRulesHtml() {
     '<li>“最短路线/生成谜题”使用离线 BFS 校验：只支持 4×4 等值合并并带石块的静态棋盘；预算内找不到不等于无解。</li>' +
     '<li>斐波那契用相邻两项合并；万能块可与任意普通数字合并；冰冻块阻挡一回合，下一次有效移动后解冻。</li>' +
     '<li>权重非负并自动归一化，不能全为 0。均衡牌库按权重组成 100 张牌，随机顺序由本局种子决定。</li>' +
+    '<li>限时只在页面可见、未暂停且未结束时计时；切后台或锁屏暂停，恢复后继续。达到目标时计时暂停，选择继续后才恢复。</li>' +
+    '<li>禅意模式无失败：无路可走时自动清盘，累计分数和步数保留。生存模式每 20 个有效移动升一级压力（最高 12 级），4/8/16 生成权重逐级上升。</li>' +
     '</ul>' +
     current +
     '<h3>全部玩法</h3>' +
@@ -1257,6 +1594,8 @@ function startOrStopEditorChallenge() {
     editorOptimalMoves = computeEditorOptimal();
     editorRouteText = '';
     if (!game.startEditorChallenge(editorOptimalMoves)) return;
+    currentRunToken = makeRunToken();
+    timerLast = monotonicNow();
     lastEndStatus = '';
     hideOverlay();
     recordEditorPlay(game.activeCode);
@@ -1270,6 +1609,7 @@ function startOrStopEditorChallenge() {
     );
   } else {
     game.stopEditorChallenge();
+    currentRunToken = '';
     editorOptimalMoves = 0;
     editorRouteText = '';
     lastEndStatus = '';
@@ -1541,9 +1881,372 @@ function deleteSelectedLevel() {
   });
 }
 
+function refreshRecipeList() {
+  const previous = el.recipeList.value;
+  el.recipeList.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = '已保存配方 ' + recipes.recipes.length + '/24';
+  el.recipeList.appendChild(placeholder);
+  for (let index = 0; index < recipes.recipes.length; index += 1) {
+    const item = recipes.recipes[index];
+    const option = document.createElement('option');
+    option.value = String(index);
+    option.textContent = item.name;
+    el.recipeList.appendChild(option);
+  }
+  el.recipeList.value = previous;
+  if (el.recipeList.value !== previous) el.recipeList.value = '';
+}
+
+function buildRecipeTemplateButtons() {
+  el.recipeTemplates.innerHTML = '';
+  for (const template of recipeTemplates) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = template.label;
+    button.addEventListener('click', () => {
+      if (applyRecipeCode(template.code, '已载入模板：' + template.label)) closeRecipes();
+    });
+    el.recipeTemplates.appendChild(button);
+  }
+}
+
+function encodeCurrentRecipe() {
+  if (!game) return '';
+  if (game.config.mode === 'editor') {
+    showNotice('自制关卡请使用“关卡码”分享固定棋盘。');
+    return '';
+  }
+  if (game.config.mode === 'daily') {
+    showNotice('每日挑战按日期生成，不作为配方码分享；请使用其它玩法。');
+    return '';
+  }
+  if (game.editing) return '';
+  try {
+    return encodeRecipe(game.config, { seed: game.seed });
+  } catch (error) {
+    showNotice('当前配方无法分享：' + (error && error.message ? error.message : String(error)));
+    return '';
+  }
+}
+
+function applyRecipeCode(code, noticeText) {
+  let recipe;
+  try {
+    recipe = decodeRecipe(code);
+  } catch (error) {
+    showNotice('配方码无效：' + (error && error.message ? error.message : String(error)));
+    return false;
+  }
+  game = CreativeGame.newGame(recipe.config, { seed: recipe.seed });
+  currentRunToken = makeRunToken();
+  timerLast = monotonicNow();
+  timerDisplaySecond = -1;
+  editorOptimalMoves = 0;
+  editorRouteText = '';
+  lastEndStatus = '';
+  hideOverlay();
+  syncSettingsFromGame(game);
+  saveSettings();
+  resetBoardView();
+  updateBestScore();
+  refreshAll({ instant: true });
+  saveGame();
+  if (noticeText) showNotice(noticeText);
+  return true;
+}
+
+function openRecipes() {
+  refreshRecipeList();
+  el.recipeNote.textContent =
+    '模板与导入会以配方内的固定种子开新局。自制关卡用“关卡码”，每日挑战按日期生成；二者不走配方码。';
+  el.recipesModal.classList.add('show');
+}
+
+function closeRecipes() {
+  el.recipesModal.classList.remove('show');
+}
+
+function copyCurrentRecipe() {
+  const code = encodeCurrentRecipe();
+  if (!code) return;
+  openInputModal({
+    title: '配方分享码',
+    help: '配方码只包含规则配置与公开种子，不含设置、存档或历史。复制后可发给朋友。',
+    value: code,
+    rows: 5,
+    confirmLabel: '复制',
+    onConfirm: (value) => {
+      copyText(value.trim());
+      return true;
+    },
+  });
+}
+
+function importRecipeModal() {
+  openInputModal({
+    title: '导入配方码',
+    help: '粘贴以 C1. 开头的配方码。规则配置与公开种子会一起载入并开新局。',
+    value: '',
+    rows: 5,
+    confirmLabel: '导入',
+    onConfirm: (value) => {
+      const ok = applyRecipeCode(value.trim(), '配方已导入并按固定种子开局。');
+      if (ok) closeRecipes();
+      return ok;
+    },
+  });
+}
+
+function saveCurrentRecipeModal() {
+  const code = encodeCurrentRecipe();
+  if (!code) return;
+  const suggested = game.config.name || MODE_LABELS[game.config.mode] || '我的配方';
+  openInputModal({
+    title: '保存配方',
+    help: '给配方起个名字（最多 24 个字符）。最多保存 24 个，同一配方再次保存会更新名称。',
+    value: suggested,
+    rows: 1,
+    confirmLabel: '保存',
+    onConfirm: (value) => {
+      const name = value.replace(/[<>]/g, '').trim().slice(0, 24) || '我的配方';
+      let existing = -1;
+      for (let index = 0; index < recipes.recipes.length; index += 1) {
+        if (recipes.recipes[index].code === code) existing = index;
+      }
+      if (existing >= 0) {
+        recipes.recipes[existing].name = name;
+      } else {
+        recipes.recipes.unshift({ name, code });
+        recipes.recipes = recipes.recipes.slice(0, 24);
+        existing = 0;
+      }
+      saveCreativeRecipes(localStorage, recipes);
+      refreshRecipeList();
+      el.recipeList.value = String(existing);
+      showNotice('已保存配方：' + name);
+      return true;
+    },
+  });
+}
+
+function selectedRecipe() {
+  const raw = el.recipeList.value;
+  if (raw === '') {
+    showNotice('请先选择一个已保存配方。');
+    return null;
+  }
+  const recipe = recipes.recipes[Number(raw)];
+  if (!recipe) {
+    showNotice('配方不存在。');
+    return null;
+  }
+  return recipe;
+}
+
+function useSelectedRecipe() {
+  const recipe = selectedRecipe();
+  if (!recipe) return;
+  if (applyRecipeCode(recipe.code, '已载入配方：' + recipe.name)) closeRecipes();
+}
+
+function shareSelectedRecipe() {
+  const recipe = selectedRecipe();
+  if (!recipe) return;
+  openInputModal({
+    title: '配方分享码',
+    help: '复制这段配方码。',
+    value: recipe.code,
+    rows: 5,
+    confirmLabel: '复制',
+    onConfirm: (value) => {
+      copyText(value.trim());
+      return true;
+    },
+  });
+}
+
+function deleteSelectedRecipe() {
+  const raw = el.recipeList.value;
+  if (raw === '') {
+    showNotice('请先选择要删除的配方。');
+    return;
+  }
+  const index = Number(raw);
+  const recipe = recipes.recipes[index];
+  if (!recipe) return;
+  openInputModal({
+    title: '删除配方',
+    help: '确定删除“' + recipe.name + '”吗？只删除保存的配方，不影响当前棋盘。',
+    value: '',
+    showInput: false,
+    confirmLabel: '删除',
+    cancelLabel: '保留',
+    onConfirm: () => {
+      recipes.recipes.splice(index, 1);
+      saveCreativeRecipes(localStorage, recipes);
+      refreshRecipeList();
+      showNotice('已删除保存的配方。');
+      return true;
+    },
+  });
+}
+
+function achievementById(id) {
+  for (const achievement of ACHIEVEMENTS) {
+    if (achievement.id === id) return achievement;
+  }
+  return null;
+}
+
+function renderRecordsModal() {
+  const keys = Object.keys(records.entries || {});
+  const unlocked = new Set();
+  for (const key of keys) {
+    const entry = records.entries[key];
+    for (const id of entry.achievements || []) unlocked.add(id);
+  }
+  if (keys.length === 0) {
+    el.recordsSummary.innerHTML =
+      '<p class="rule-note records-empty">还没有创造端对局记录。完成一步或开始一局后再回来查看。</p>';
+  } else {
+    let html = '';
+    for (const mode of MODE_IDS) {
+      const group = [];
+      for (const key of keys) {
+        const entry = records.entries[key];
+        if (entry.mode === mode) group.push({ key, entry });
+      }
+      if (group.length === 0) continue;
+      group.sort((a, b) => (b.entry.bestScore || 0) - (a.entry.bestScore || 0));
+      html += '<h3>' + escapeHtml(MODE_LABELS[mode] || mode) + '</h3><div class="record-group">';
+      for (const item of group) {
+        const entry = item.entry;
+        const name = entry.label ? '「' + escapeHtml(entry.label) + '」 ' : '';
+        const sizeText = entry.size ? entry.size + '×' + entry.size : '';
+        const goalText = entry.goalType
+          ? goalOptionLabel(entry.goalType, entry.goalTarget)
+          : '旧记录';
+        const detail = [];
+        if (entry.weights.length === 4) {
+          detail.push(
+            (entry.spawnMode === 'bag' ? '牌库' : '随机') +
+              ' ' +
+              entry.weights.join('/') +
+              (entry.preview ? ' · 预告 ' + entry.preview : '')
+          );
+        }
+        if (entry.limitMoves > 0) detail.push('步数上限 ' + entry.limitMoves);
+        if (entry.limitSeconds > 0) detail.push('时间上限 ' + entry.limitSeconds + ' 秒');
+        if (entry.wallCount > 0) detail.push('石块 ' + entry.wallCount);
+        if (entry.activeCode) {
+          detail.push('关卡码 ' + entry.activeCode.slice(0, 18) + (entry.activeCode.length > 18 ? '…' : ''));
+        }
+        const winRate =
+          entry.goalType === 'none' || entry.goalType === ''
+            ? '—'
+            : entry.plays > 0
+              ? Math.round((entry.wins / entry.plays) * 100) + '%'
+              : '—';
+        let badges = '';
+        for (const id of entry.achievements || []) {
+          const achievement = achievementById(id);
+          if (achievement) badges += '<span class="achievement unlocked">' + escapeHtml(achievement.label) + '</span>';
+        }
+        html +=
+          '<div class="record-card">' +
+          '<div class="record-title">' +
+          name +
+          escapeHtml(sizeText) +
+          ' · ' +
+          escapeHtml(goalText) +
+          '</div>' +
+          (detail.length > 0 ? '<div class="record-detail">' + escapeHtml(detail.join(' · ')) + '</div>' : '') +
+          '<div class="record-stats">' +
+          '<span>次数 <b>' +
+          entry.plays +
+          '</b></span>' +
+          '<span>胜利 <b>' +
+          entry.wins +
+          '</b></span>' +
+          '<span>胜率 <b>' +
+          winRate +
+          '</b></span>' +
+          '<span>最高分 <b>' +
+          entry.bestScore +
+          '</b></span>' +
+          '<span>最大数字 <b>' +
+          entry.maxTile +
+          '</b></span>' +
+          '<span>总步数 <b>' +
+          entry.totalMoves +
+          '</b></span>' +
+          (entry.bestMoves > 0 ? '<span>最快达标 <b>' + entry.bestMoves + ' 步</b></span>' : '') +
+          (entry.bestTimeMs > 0 ? '<span>最快用时 <b>' + formatClock(entry.bestTimeMs) + '</b></span>' : '') +
+          '</div>' +
+          (badges ? '<div class="record-achievements">' + badges + '</div>' : '') +
+          '</div>';
+      }
+      html += '</div>';
+    }
+    el.recordsSummary.innerHTML = html || '<p class="rule-note records-empty">暂无可归类记录。</p>';
+  }
+  let achievementHtml = '';
+  for (const achievement of ACHIEVEMENTS) {
+    const isUnlocked = unlocked.has(achievement.id);
+    achievementHtml +=
+      '<div class="achievement-item' +
+      (isUnlocked ? ' unlocked' : '') +
+      '"><strong>' +
+      escapeHtml(achievement.label) +
+      '</strong><span>' +
+      escapeHtml(achievement.desc) +
+      '</span><em>' +
+      (isUnlocked ? '已解锁' : '未解锁') +
+      '</em></div>';
+  }
+  el.achievementsList.innerHTML = achievementHtml;
+}
+
+function openRecords() {
+  renderRecordsModal();
+  el.recordsModal.classList.add('show');
+}
+
+function closeRecords() {
+  el.recordsModal.classList.remove('show');
+}
+
+function clearRecordsModal() {
+  openInputModal({
+    title: '清空创造端记录',
+    help: '确定清空创造端的统计、最佳成绩与成就吗？不会影响标准端或当前棋盘，也不会删除关卡和配方收藏。',
+    value: '',
+    showInput: false,
+    confirmLabel: '清空',
+    cancelLabel: '取消',
+    onConfirm: () => {
+      clearCreativeRecords(localStorage);
+      records = loadCreativeRecords(localStorage);
+      renderRecordsModal();
+      showNotice('已清空创造端记录。');
+      return true;
+    },
+  });
+}
+
 function closeTopModal() {
   if (isModalShown(el.inputModal)) {
     closeInputModal();
+    return true;
+  }
+  if (isModalShown(el.recipesModal)) {
+    closeRecipes();
+    return true;
+  }
+  if (isModalShown(el.recordsModal)) {
+    closeRecords();
     return true;
   }
   if (isModalShown(el.labModal)) {
@@ -1627,6 +2330,7 @@ function onDocumentKeyDown(event) {
 }
 
 function onVisibilityChange() {
+  timerLast = monotonicNow();
   if (document.hidden) {
     saveGame();
     saveSettings();
@@ -1640,12 +2344,24 @@ function bindEvents() {
   el.size.addEventListener('change', () => setBoardSize(el.size.value));
   el.goal.addEventListener('change', () => setGoal(el.goal.value));
   el.limitSteps.addEventListener('change', () => setMoveLimit(el.limitSteps.value));
+  el.timeLimit.addEventListener('change', () => setTimeLimit(el.timeLimit.value));
   el.newGame.addEventListener('click', () => startNewGame());
   el.undo.addEventListener('click', () => undoMove());
   el.rules.addEventListener('click', () => showRules());
   el.rulesClose.addEventListener('click', () => hideRules());
   el.labOpen.addEventListener('click', () => openLab());
   el.labClose.addEventListener('click', () => closeLab());
+  el.recipesOpen.addEventListener('click', () => openRecipes());
+  el.recipesClose.addEventListener('click', () => closeRecipes());
+  el.recipeCopy.addEventListener('click', () => copyCurrentRecipe());
+  el.recipeImport.addEventListener('click', () => importRecipeModal());
+  el.recipeSave.addEventListener('click', () => saveCurrentRecipeModal());
+  el.recipeUse.addEventListener('click', () => useSelectedRecipe());
+  el.recipeShare.addEventListener('click', () => shareSelectedRecipe());
+  el.recipeDelete.addEventListener('click', () => deleteSelectedRecipe());
+  el.statsOpen.addEventListener('click', () => openRecords());
+  el.recordsClose.addEventListener('click', () => closeRecords());
+  el.recordsClear.addEventListener('click', () => clearRecordsModal());
   el.mute.addEventListener('click', () => toggleMute());
   el.spawnMode.addEventListener('change', () => {
     if (settings.mode === 'daily' || settings.mode === 'editor') {
@@ -1718,6 +2434,12 @@ function bindEvents() {
   el.labModal.addEventListener('click', (event) => {
     if (event.target === el.labModal) closeLab();
   });
+  el.recipesModal.addEventListener('click', (event) => {
+    if (event.target === el.recipesModal) closeRecipes();
+  });
+  el.recordsModal.addEventListener('click', (event) => {
+    if (event.target === el.recordsModal) closeRecords();
+  });
   el.rulesModal.addEventListener('click', (event) => {
     if (event.target === el.rulesModal) hideRules();
   });
@@ -1748,6 +2470,8 @@ function initUi() {
   installSelectMenuDismiss(document);
   buildWeightRows();
   buildPresetButtons();
+  buildRecipeTemplateButtons();
+  refreshRecipeList();
   refreshLevelList();
   updateMuteUi();
   bindEvents();
@@ -1762,6 +2486,8 @@ function boot() {
   if (!restoreSavedGame()) {
     startNewGame();
   }
+  timerLast = monotonicNow();
+  setInterval(timerTick, 250);
   window.AI2048Creative = {
     newGame: (options) => {
       startNewGame(options || {});
@@ -1786,6 +2512,10 @@ function boot() {
             over: game.over,
             paused: game.paused,
             editing: game.editing,
+            elapsedMs: game.elapsedMs,
+            pressureTier: game.pressureTier,
+            zenClears: game.zenClears,
+            runToken: currentRunToken,
             cells: game.cells,
             queue: game.queue,
             historyLength: game.history.length,
@@ -1794,6 +2524,11 @@ function boot() {
     setMode: (mode) => setMode(mode),
     setBoardSize: (size) => setBoardSize(size),
     setGoal: (goal) => setGoal(goal),
+    setTimeLimit: (limit) => setTimeLimit(limit),
+    exportRecipe: () => encodeCurrentRecipe(),
+    importRecipe: (code) => applyRecipeCode(code, '配方已导入。'),
+    records: () => records,
+    savedRecipes: () => recipes,
     importLevel: (code) => loadLevelCode(code, '关卡码已导入。'),
     generatePuzzle: (target, wantMoves) => generatePuzzle(target, wantMoves, Math.random),
   };
