@@ -57,7 +57,9 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 
 所有模式（含 hell）都有撤销按钮。AI 永不调用 undo；新 AI 的通道为：
 
-- 标准：TDL2048+ 4x6patt expectimax（入门/中等/最强 = 2/3/4 层；需要权重）
+- 标准：有 TDL 权重时 TDL2048+ 4x6patt expectimax（入门/中等/最强 = 2/3/4 层）；
+  缺权重（含 Android）时回退第一方 PolicyExpectimax（入门 1 层，中等/最强 2 层），
+  不再报 `ai_unavailable`
 - easy：有 `4x6patt.w` 时 TDL 1p/2p；hard：有 `4x6patt.w` 时 TDL 1p/2p/3p（最强
   档 3p）；没有权重时回退第一方 PolicyExpectimax（真实 ruleset chance，depth1/2，
   hard 最强可到 3）
@@ -65,9 +67,10 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
   对真实确定性 AdversarialSpawner 深搜（5/6 层）。生成规则与标准/公开成绩口径不变，
   详见 `docs/AI_TUNING.md`
 
-缺权重或引擎不可用时显示旧 `#notice` 错误条，不退回 JS 规则/AI；AI 计算在 host
-线程中进行，旧 UI 的思考状态不会阻塞浏览器事件；搜索期间旧按钮状态由 `aiThinking`/
-`actionPending` 保护。
+引擎未连接、JNI/WebSocket 请求失败或 AI 返回错误时显示旧 `#notice` 错误条，不退回
+JS 规则/AI；缺权重时标准/简单/困难自动回退 PolicyExpectimax（不是错误）。AI 计算
+在 host/原生后台线程中进行，旧 UI 的思考状态不会阻塞浏览器事件；搜索期间旧按钮
+状态由 `aiThinking`/`actionPending` 保护。
 
 ## M6 初版验证（2026-12-27，Release）
 

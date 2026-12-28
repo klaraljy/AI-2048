@@ -29,10 +29,10 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、4 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-android-icon-crashfix.log` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、4 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-ai-fix-final2.log` |
 | 本地 Git | `main` 跟踪原 GitHub 仓库 `origin`（`klaraljy/AI-2048`）；旧版历史已合并保留；KIT 基线 `7981f26` |
 | AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth6 100 局 103,394.44**（p10 59,884.8、max8192、2048/4096=100/100%），排除 d5 的 30% 低分簇；标准=exact5/最强=exact6。详见 `docs/AI_TUNING.md`。生成规则未改；AI 调优暂停，前端修复/Android 模拟器验证见 M6/M7 |
-| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复 + 2026-12-28 Android 图标/启动崩溃修复已落盘**；59 CTest + Chrome CDP E2E + Android API 24/28/30/34/35 模拟器（API34/35 完整 UI）；Android 真机最终复测/跨端同种子对拍、用户 S5 确认与 M9 交付待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复 + 2026-12-28 Android 图标/启动崩溃修复 + 无权重标准回退与 Android Debug 引擎优化已落盘**；59 CTest + Chrome CDP E2E + Android API 24/28/30/34/35 模拟器（API34/35 完整 UI）；Android 真机最终复测/跨端同种子对拍、用户 S5 确认与 M9 交付待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -188,7 +188,7 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 - 产物：`android/app/build/outputs/apk/debug/app-debug.apk`（2,098,437 B，SHA256 `1dcfa14b88dfd7dca12aa0c5304b80ae2a194594a9fdc5d5bf0ed477d563fa6c`，包名 `com.ai2048.workbench`、minSdk 24/target 35、arm64-v8a/armeabi-v7a/x86_64、debug v2 签名）；备份 `evidence/AI-2048-2-debug.apk`。
 - 验证：`aapt2 dump badging`、`apksigner verify`、APK 内 11 个 web 资产与清单一致、JNI 三符号导出；Chrome 假桥注入 `AI2048Native.send` 验证旧 UI 的 NativeHostTransport 粘合（默认困难+最强、hard Policy、undo、hell adversarial AI）PASS；日志 `evidence/web-ui-native-bridge-glue-cdp.log`。**这是桌面模拟桥接，不是 Android 真机/模拟器运行证据。**
-- 初版未完成（历史）：当时 `adb devices` 为空、没有 emulator/system image，故无 Android 运行期证据；已由下段补测，不再把这条当当前状态。TDL2048+ 权重/上游共享内存实现未带入 Android，标准模式明确 `ai_unavailable`，easy/hard/hell 第一方 AI 可用。
+- 初版未完成（历史）：当时 `adb devices` 为空、没有 emulator/system image，故无 Android 运行期证据；已由下段补测，不再把这条当当前状态。TDL2048+ 权重/上游共享内存实现未带入 Android，标准模式当时明确 `ai_unavailable`（566a779 已改为通用 Policy 回退）；easy/hard/hell 第一方 AI 可用。
 
 **Android 模拟器补测（2026-12-27，0f11f05）**：安装 Android Emulator 37.4.5 + API 35 default x86_64 系统镜像到 `D:\Codex Tools\Android`，创建 AVD `ai2048_test`（AVD 数据最终放在 `D:\Codex Tools\Android\avd`）。首轮 debug APK **2,169,301 B / SHA256 `3c4a807f…b2d397`**；在 Android 15 / API 35 / WebView 124 上实际 `adb install`、冷启动、离线加载本地资产、真实触摸下拉（选地狱写回）、大分数自适应（412 CSS px、24px、无裁切）、原生 AI 单步（`aiChannel=native`）全部通过；修复前状态栏压标题的截图与修复后截图对照在 `evidence/android-ui-before.png` / `android-ui-final.png`。静音真实触摸 + AudioContext 音频节点探针通过（静音走子 0 节点，取消静音 2 oscillator + 1 buffer，state=running）。仍缺：Android 真机、armeabi/arm64 实机运行、Android vs Windows 同种子逐局对拍、可听声音确认（模拟器 `-no-audio`）。日志 `evidence/kit-check-ui-fix.log`、`ui-fix-check.log`、`android-ui-check.log`、`android-audio-probe.log`。详见 `docs/ANDROID.md`。
 
@@ -198,13 +198,15 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 **Android 图标与 Android 11 启动崩溃修复（2026-12-28，c178ea5）**：用户真机反馈启动器图标不对且打开时报错退出。图标根因是 Manifest 指向新写的蓝色矢量图；已改回与旧版/桌面 `ai2048.ico` 同一套橙底“2048”的 mipmap + adaptive icon，图标生成脚本一并入仓。崩溃在 Android 11 / API 30 模拟器稳定复现：`MainActivity.applySystemBarStyle()` 在 `setContentView()` 前调用，Android 11 的 `PhoneWindow.getInsetsController()` 因 DecorView 未创建抛 NPE；先安装 content view 再设置系统栏后，API 30 启动无 FATAL、MainActivity 保持 resumed。API 34/35（WebView 113/124）完整 UI/下拉/AI/大分数通过；API 24/28 也启动，旧系统自带 WebView 因现代 CSS 不完整；同时移除 `??`/`?.` 与 `replaceChildren` 以消除 API 28 的 SyntaxError。新增 `tests/android-shell.test.mjs`（图标资源链 + API30 调用顺序回归）使 KIT Web 测试变为 4 个。最终 APK **2,170,251 B / SHA256 `599f1d534ada7d49eedafd6d1a3560783ca20b0062c05e72fb5a1b7f539b33c9`**，备份 `evidence/AI-2048-2-android-fix-debug.apk`。仍需用户在真机覆盖安装确认最终版本。
 
+**Android AI 回退与性能修复（2026-12-28，566a779）**：用户反馈 Android 标准难度不可用、困难远慢于手动、地狱最高分固定 155640。根因与修复：(1) std-v1 只走 TDL，空权重返回 `ai_unavailable`；现无权重时标准/easy/hard 回退第一方 PolicyExpectimax（三个难度均为 1/2 层），有 TDL 权重仍走 TDL；(2) Gradle Debug 只有 `jni_bridge.cpp` 有 `-O2`，18 个首方引擎编译单元均为 `-O0`；现根 CMake 给 Android Debug 公共接口加 `-O2`；(3) 155640 不是固定种子或硬编码，是 HellExact d6 的分数簇——100 个基准种子中 36 局恰为 155640，桌面与 Android 各 12 个无 seed 新局得到 12 个不同 seed，最高分是 localStorage 历史记录。Android 14 模拟器实测：hard+expert 首步 933.6→5.9 ms、中局 326.9→4.9 ms（编译优化 + 回退 2 层）；hell+expert 60.4→20.1 ms；标准无权重 4–6 ms/步；自动演示在软件渲染模拟器仍约 3.2 步/秒，剩余耗时来自 WebView 绘制（桌面同前端约 99 步/秒）。最终 APK **1,856,315 B / SHA-256 `f9d6df99808d8937f3b55bcd140bc5ac53f0db4a2ed990142a9eac0efd6ee467`**，备份 `evidence/AI-2048-2-android-ai-fix-debug.apk`；KIT 59/59×2 全绿。详见 `docs/ANDROID.md`、`docs/AI_TUNING.md`、TEST-032 与 EVID-039..042。
+
 1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
 2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
 3. **Done**：REQ-007/AC-007 证据。
 
 ### M8 S5 全量验证
 
-**进度（2026-12-28，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..031，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（38 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59 + 前端语法/4 个 Node 测试（含 Android shell 图标/启动顺序回归）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 24/28/30/34/35 模拟器启动矩阵（API30 崩溃复现并修复，API34/35 完整 UI/真实触摸/原生 AI）、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无用户真机最终复测/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
+**进度（2026-12-28，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..032，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（42 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59 + 前端语法/4 个 Node 测试（含 Android shell 图标/启动顺序/优化选项回归）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 24/28/30/34/35 模拟器启动矩阵（API30 崩溃复现并修复，API34/35 完整 UI/真实触摸/原生 AI）、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无用户真机最终复测/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
 
 - 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
 - 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。

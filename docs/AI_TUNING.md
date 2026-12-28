@@ -154,7 +154,8 @@ easy-v1 的 5% 出 4 或 hard-v1 的 H2 位置权重。这是用户指示下的�
 组合，不是“使用真实 hard chance 的 PolicyExpectimax”。桌面 `GameSession` 在
 hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含当前 Android）回退
 第一方强 PolicyExpectimax（`policy-expectimax-1/2`，严格枚举真实生成权重）。
-标准模式原有路由不变。
+标准模式有 TDL 权重时维持 TDL 2/3/4p；无权重（Android APK 或未传 `--weights` 的 host）
+回退 Policy depth1/2，不再把标准难度变成 `ai_unavailable`。
 
 **hard 深度 3**：hard TDL 3-ply 全部 100 局（clean commit 141a17f）均分 **194,382.08**（中位 170,906、p10
 75,688.4、p90 324,953.6、max 16384；2048/4096/8192/16384 到达率
@@ -284,10 +285,41 @@ p95 42.4ms；5 局 430.2s，峰值 72.96 MiB。低分簇继续明显提升。
 
 | 难度 | UI 强度 -> 引擎 | 权重备注 |
 |---|---|---|
-| normal（标准） | TDL 2/3/4p（原有） | 必需 `4x6patt.w`；缺权重 `ai_unavailable` |
+| normal（标准） | 有 TDL 权重：TDL 2/3/4p；缺权重：回退 Policy depth1/2 | 桌面带 `4x6patt.w` 用 TDL；Android/无权重用第一方 Policy，功能可用但棋力弱于 TDL |
 | easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；回退 Policy depth1/2 | 有 `4x6patt.w` 用 TDL；缺权重用强第一方 Policy（真实 chance） |
-| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；回退 Policy depth1/2/3 | 同上；最强档才用 3p，p95 约 0.89ms |
+| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；无权重回退 Policy depth1/2 | 同上；有 TDL 权重时最强档才用 3p，p95 约 0.89ms；无权重回退不再使用 3 层 |
 | hell | Adversarial depth1（入门/普通）；HellExactAdvisor 真实生成器深搜 depth5（中等）/ depth6（强/最强） | 不需权重；生成规则不变；强评估 + 得分项；入门/普通保留 minimax 安全回退 |
 
 本文件记录的是本轮调优，**不自行批准 S5**；最终 100 局报告、KIT 日志与用户试玩确认
 在后续提交/文档补齐。已同步更新旧 UI 的规则说明文本（不改布局/动画/音效）。
+
+## Android 回退与“最高分固定 155640”排查（2026-12-28）
+
+- **不是种子/随机数 bug**：桌面无权重 host 连续 12 次 `new_game`（difficulty=hell、
+  不带 seed）得到 12 个不同 seed，初始 2/4 组合也不同；Android 14 模拟器清数据后
+  连续 12 次新局同样 12 个不同 seed，且启动时 `localStorage={}`、最高分 0。
+  显式 `new_game(seed=12345)` 两次才得到同一个 seed 与相同开局，这是测试用的
+  可复现入口；普通新局不传固定 seed。日志 `evidence/seed-probe-desktop-noweights.log`、
+  `evidence/seed-probe-android-final2.log`。
+- **155,640 是 d6 AI 的高分簇**：`exact-hell-d6-100-threads4.json` 的 100 局里，
+  36 局收束到 **155,640**、2 局 155,644；其余为 55,752–79,896 等离散簇；
+  平均步数约 4,257，最高簇约 6,093 步。两端共用同一 C++ `HellExactAdvisor` d6，
+  所以桌面与 Android 用同一 AI 自动演示时都会经常到达这个最高簇。
+- **最高分显示不会每局变化**：它由 `localStorage` 的 `ai2048.best.v2.<difficulty>`
+  持久化，只有当前局严格超过时才写入；新局分数从 0 开始，历史最高保留。因此
+  155,640 会一直显示到出现更高分（例如 155,644 的少数 seed）。这与种子随机不矛盾。
+- **Android 慢的两层根因是构建与回退深度，不是手机 CPU**：Debug APK 此前只有
+  JNI 包装层 `-O2`，核心/AI/session 在 `-O0`；且无权重 hard+expert 回退
+  Policy d3。编译修复后先降到 113.1/45.5 ms；再把无权重回退统一限制为 d2 后，
+  同机同 seed 的 hard+expert 首步 933.6→**5.9 ms**、中局 326.9→**4.9 ms**；
+  hell+expert 60.4→**20.1 ms**、57.8→**18.6 ms**。均为 API 34 x86_64 模拟器、
+  WebView DevTools 计时。标准难度无权重回退也实测可用（standard 强度约 4–6 ms/步）。
+  最终 APK 见
+  `docs/ANDROID.md`；计时日志 `evidence/android-ai-bench-*-before-opt.log`、
+  `evidence/android-ai-bench-*-final2.log`。API34 软件渲染模拟器上“测试档”自动演示
+  仍约 3.2 步/秒（AI 回调均为 `policy-expectimax-2`）；同一前端在桌面 Chrome 约
+  99 步/秒，模拟器隐藏 tile 层后约 7.85 步/秒，剩余耗时来自 WebView/软件渲染，
+  不是 AI；真机未验证。
+- **桌面路由回归**：带 `4x6patt.w` 的 host 对 normal 三档仍返回
+  `tdl2048+2p/3p/4p`（`evidence/desktop-weighted-standard-route.log`）；不传权重时返回
+  `policy-expectimax-1/2/2`（`evidence/desktop-noweights-standard-fallback.log`）。

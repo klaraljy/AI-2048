@@ -419,3 +419,47 @@ entries:
     evidence_level: E3
     commit: c178ea5
     timestamp: "2026-12-28T09:04:13+08:00"
+  - id: EVID-039
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/android-build.ps1 (offline debug): final APK 1,856,315 B, SHA256 f9d6df99808d8937f3b55bcd140bc5ac53f0db4a2ed990142a9eac0efd6ee467, evidence/AI-2048-2-android-ai-fix-debug.apk; compile_commands.json: all 18 first-party engine units under src/{ai,core,session,protocol} have -g and -O2 after ANDROID Debug interface option; aapt2/apksigner/zipalign PASS: v2 debug, 3 ABI, @mipmap icon, no INTERNET, 16 KB aligned; 12 web assets synced (log: evidence/android-assemble-ai-fix-final2.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 566a779
+    timestamp: "2026-12-28T12:37:16+08:00"
+  - id: EVID-040
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-032
+    command: 'Android 14 API34 x86_64 emulator, WebView devtools timing seed 12345: hard+expert 933.6->5.9 ms at score 0 and 326.9->4.9 ms at score 2004 after -O2 and 2-ply fallback cap; hard+standard 15.1->5.0 ms; hell+expert 60.4->20.1 ms at score 0 and 57.8->18.6 ms at score 2072; normal without weights returns policy-expectimax-1/2 for all strengths (standard 4.5/4.8/4.0 ms at scores 0/2004/6008); UI normal+standard and hard+expert tile 2,4->2,2,4 with notice hidden and native channel; auto test on API34 software renderer 3.2 steps/s vs desktop Chrome 99 steps/s, hiding tiles 7.85 steps/s (logs: evidence/android-ai-bench-*-before-opt.log, android-ai-bench-*-final2.log, android-final-hard-expert-auto-test2.log, android-final-auto-render-hidden.log, desktop-final-hard-expert-auto-test.log, android-final2-standard-ui.log, android-final2-hard-expert-ui.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 566a779
+    timestamp: "2026-12-28T12:39:56+08:00"
+  - id: EVID-041
+    requirement_id: REQ-010
+    acceptance_id: AC-010
+    task_id: TASK-011
+    test_id: TEST-032
+    command: 'Seed/high-score investigation: desktop host without weights and fresh-data final Android APK each ran 12 unseeded new_game(hell) calls and produced 12 distinct seeds with varied initial tiles; fresh Android localStorage empty and best 0; same explicit seed 12345 reproduces; exact-hell-d6-100-threads4.json shows 36/100 games ending at 155640 and 2 at 155644 (top score clusters), explaining persistent historical best; no hardcoded 155640 in runtime code (logs: evidence/seed-probe-desktop-noweights.log, evidence/seed-probe-android-final2.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 566a779
+    timestamp: "2026-12-28T12:40:18+08:00"
+  - id: EVID-042
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both: 68 first-party files format/tidy PASS, 59/59 CTest per config, 4 C++/CTest negatives, 8 browser JS syntax checks, bad_syntax.js rejected, 4 frontend test files PASS including the Android -O2 guard, 12 web assets in sync, KIT gate PASS (log: evidence/kit-check-ai-fix-final2.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 566a779
+    timestamp: "2026-12-28T12:50:25+08:00"

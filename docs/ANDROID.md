@@ -24,10 +24,15 @@
   `NativeHostTransport`；请求/响应 JSON 与桌面 WebSocket 完全相同。无原生桥时走
   同源 WebSocket；失败显示错误、不做 JS 规则回退。
 - TDL2048+ 权重 `4x6patt.w` **未打进 APK**（805 MB，且上游共享内存实现不适合
-  Android libc++）；Android 标准模式请求 TDL AI 会得到明确的 `ai_unavailable`
-  错误。easy/hard 无权重时回退第一方 PolicyExpectimax，hell 使用第一方
-  AdversarialAdvisor / HellExactAdvisor（真实确定性生成器），离线可用。Android
-  TDL 适配仍是 M7 未完成项。
+  Android libc++）。无权重时标准/简单/困难统一回退第一方 PolicyExpectimax（三个
+  难度均为 1/2 层），功能可用但棋力弱于桌面 TDL2048+，不再报
+  `ai_unavailable`；hell 使用第一方 AdversarialAdvisor / HellExactAdvisor
+  （真实确定性生成器），离线可用。Android TDL 适配仍是 M7 未完成项。
+- **Android Debug 原生优化**：Gradle 的 Debug 变体默认只传 `-g` 而不传优化选项；
+  以前只有 `jni_bridge.cpp` 单独带 `-O2`，核心/AI/会话仍是 `-O0`。根
+  `CMakeLists.txt` 现在为 `ANDROID` + `CONFIG:Debug` 的公共接口目标
+  `ai2048_compile_options` 加 `-O2`，覆盖核心、AI、session 和协议，同时保留 `-g`
+  与断言。KIT 的 `tests/android-shell.test.mjs` 增加静态回归防退回到无优化构建。
 
 ## 构建
 
@@ -61,7 +66,7 @@
 targetSdk 35、三个 ABI（arm64-v8a / armeabi-v7a / x86_64）；`aapt2` 用 SDK 的
 build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以同一仓库
 根 `CMakeLists.txt` 为子目录，设置 `AI2048_BUILD_DESKTOP_TOOLS=OFF`、`BUILD_TESTING=OFF`，
-只构建 `ai2048_jni`。
+构建 `ai2048_jni` 与其链接的第一方引擎库；Android Debug 的第一方引擎带 `-O2`。
 
 资源同步：`scripts/sync-web-assets.ps1` 递归复制 `web/` 下全部文件到
 `android/app/src/main/assets/web/`，删除生成目录里的旧文件，并写
@@ -142,6 +147,56 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 - `apksigner verify`：**Verifies**，v2 debug 签名；`aapt2 dump badging` 的
   application-icon 已为 `res/mipmap-anydpi-v26/ic_launcher.xml`，三个 ABI 和
   INTERNET 权限状态不变；`zipalign -c -P 16 -v 4` 通过（原生库 16 KB 对齐）。
+
+### Android AI 回退与 Debug 引擎优化（2026-12-28，最终构建）
+
+- **标准难度不可用的根因**：`GameSession::ComputeAi` 对 `std-v1` 只尝试
+  `Tdl2048Advisor::Create`，创建失败一律返回 `ai_unavailable`；Android 的
+  `NativeBridge` 以空权重路径创建 session，因此标准难度任何强度都不可用。现改为与
+  easy/hard 一致的第一方回退：标准/简单/困难无权重时使用 PolicyExpectimax（三个
+  难度均为 1/2 层；回退不再使用 3 层，以保证手机交互速度）；有 TDL 权重（桌面
+  `--weights`）时仍走原来的
+  TDL 2/3/4p 路由。回退棋力弱于 TDL，规则/种子/最高分口径不变。
+- **困难极慢的根因**：Gradle Debug 变体只传 `-g`，`compile_commands.json` 显示
+  `policy_expectimax_advisor.cpp`、`hell_exact_advisor.cpp`、`game_session.cpp`、
+  `core/*.cpp` 等 18 个首方引擎编译单元全部没有优化；只有 `jni_bridge.cpp` 带
+  `-O2`。已在根 `CMakeLists.txt` 给 `ANDROID` + `CONFIG:Debug` 的
+  `ai2048_compile_options` 接口加 `-O2`，所有引擎库继承，保留 `-g` 与断言。
+  `tests/android-shell.test.mjs` 加静态回归；最终 `compile_commands.json` 中 18 个
+  引擎单元全部为 `-g ... -O2`。注意 Android Debug APK 不是 System WebView 的 JS
+  慢，也不是手机 CPU 单独造成。
+- **Android 14 API34 x86_64 模拟器实测**（同一 AVD、同一 seed 12345、WebView
+  DevTools 原生协议计时；修复前日志 `android-ai-bench-*-before-opt.log`，最终
+  `android-ai-bench-*-final2.log`）：
+
+  | 对局/强度 | 位置 | 修复前 | 最终 APK |
+  |---|---|---:|---:|
+  | hard + 最强（修复前 Policy d3 → 最终回退 d2） | score 0，14 空格 | 933.6 ms | **5.9 ms** |
+  | hard + 最强（修复前 Policy d3 → 最终回退 d2） | score 2004，7 空格 | 326.9 ms | **4.9 ms** |
+  | hard + 中等（Policy d2） | score 0 | 15.1 ms | **5.0 ms** |
+  | hell + 最强（HellExact d6） | score 0 | 60.4 ms | **20.1 ms** |
+  | hell + 最强（HellExact d6） | score 2072，6 空格 | 57.8 ms | **18.6 ms** |
+  | normal + 中等（无权重回退） | score 0 / 2004 / 6008 | `ai_unavailable` | **4.5 / 4.8 / 4.0 ms** |
+
+  `normal` 三档回退均返回 `policy-expectimax-1/2`；`expert` 与 `standard` 同为 2 层。
+  回退层数调整见上一节：无 TDL 权重时三个难度统一只用 1/2 层，桌面有 TDL 权重的
+  hard 最强仍为 TDL 3p（194k 基线不变）。真实 UI 复验：标准难度 + 中等强度 +
+  seed 12345，tile `2,4` → `2,2,4`、notice 隐藏、channel=native；hard+最强首步
+  UI 也完整走子，日志 `android-final2-standard-ui.log`、
+  `android-final2-hard-expert-ui.log`。
+- **自动演示的剩余耗时不在 AI**：最终 hard+最强 + 测试档在 API34 软件渲染模拟器上
+  约 3.2 步/秒（AI 回调标识全为 `policy-expectimax-2`，单步 AI 5.9 ms），而同一套
+  前端 + host 在桌面 Chrome 上约 **99 步/秒**；在模拟器里把 `#tiles` 层
+  `display:none` 后升到约 7.85 步/秒。说明剩余耗时来自 Android 模拟器的
+  WebView/软件渲染，不是 AI 搜索或 JS 规则；真机未验证。日志
+  `android-final-hard-expert-auto-test2.log`、`desktop-final-hard-expert-auto-test.log`、
+  `android-final-auto-render-hidden.log`。
+- **最终构建**：`sync-web-assets.ps1` 同步 12 个资产后，`android-build.ps1`
+  **BUILD SUCCESSFUL**（offline，44s）。APK
+  `android/app/build/outputs/apk/debug/app-debug.apk`，**1,856,315 B**，SHA-256
+  `f9d6df99808d8937f3b55bcd140bc5ac53f0db4a2ed990142a9eac0efd6ee467`；备份
+  `evidence/AI-2048-2-android-ai-fix-debug.apk`。`apksigner verify`：**Verifies**，
+  v2 debug 签名；3 ABI、无 INTERNET、12 个 web 资产同步、16 KB 对齐通过。
 
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
@@ -263,6 +318,8 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   真机上应使用较新的 Android System WebView；这不影响已修复的 API 30 启动崩溃。
 - 无窗口 `-no-audio` 模拟器无法验证实际可听声音；静音状态与音频节点调度已验证，
   仍建议在真机上用耳朵确认音量/鼓声输出。
-- 标准 TDL2048+ 在 Android 上仍不可用（权重/上游兼容性范围），已让 UI 显示明确错误。
+- TDL2048+ 在 Android 上仍不可用（805 MB 权重/上游共享内存实现不在 APK 内）；
+  标准难度现改走第一方 PolicyExpectimax 回退，能正常使用但棋力弱于桌面 TDL，
+  规则/种子/最高分口径不变。
 - 不把桌面 Chrome 的模拟桥接日志当作 Android 运行证据；本轮另有上面的真实
   emulator 日志与截图。

@@ -43,15 +43,24 @@
 
 - **核心与规则**：`src/core` 是唯一的 4×4 移动、合并、计分、随机生成和 hell 对抗生成
   实现；Windows host、CLI、基准、协议和 Android JNI 共用同一套 C++ 代码。
-- **AI**：桌面标准档使用 TDL2048+（需要本地 `4x6patt.w`，不随仓库分发）；easy/hard
-  有 TDL 权重时按档位复用 TDL 搜索，没有权重时回退第一方 PolicyExpectimax；hell 使用
-  第一方 AdversarialAdvisor / HellExactAdvisor，对真实确定性 `AdversarialSpawner` 深搜。
-  AI 调优结果、失败候选和当前路由见 [docs/AI_TUNING.md](docs/AI_TUNING.md)。
+- **AI**：标准档有 TDL 权重时使用 TDL2048+（权重不随仓库分发）；easy/hard 有 TDL
+  权重时按档位复用 TDL 搜索。没有权重（包括 Android APK）时，标准/easy/hard 都回退
+  第一方 PolicyExpectimax（三个难度均为 1/2 层；桌面有 TDL 权重时 hard 最强仍是
+  TDL 3 层），功能可用但棋力弱于 TDL；hell 使用第一方 AdversarialAdvisor /
+  HellExactAdvisor，对真实确定性
+  `AdversarialSpawner` 深搜。AI 调优结果、失败候选和当前路由见
+  [docs/AI_TUNING.md](docs/AI_TUNING.md)。
+- **地狱“最高分固定 155640”不是种子 bug**：每次新局 seed 都不同（桌面与 Android 各
+  连续 12 局均为 12 个不同 seed），见 [docs/ANDROID.md](docs/ANDROID.md)；最高分是
+  localStorage 按难度保存的历史最高，不会每局重置。HellExact d6 的分数高度集中，
+  100 个基准种子中 36 局恰好是 155,640（最高簇 155,644），所以两端用同一 C++ AI
+  时很容易都长期停在 155,640。详见 [docs/AI_TUNING.md](docs/AI_TUNING.md)。
 - **网页端**：保留用户原版 UI 的桃色背景、字体、方块动画、烟花和音效；`web/js/` 是
   零依赖 ES Modules，只通过 host/协议读取 C++ 状态与动画轨迹，没有 JS 规则回退。
 - **Android**：系统 Activity + 本地资产 WebView + JNI，无 INTERNET 权限；共用
-  `GameSession`。启动器图标与桌面/旧版使用同一套橙底“2048”设计；标准 TDL 权重不进入
-  APK，标准档会明确报告 `ai_unavailable`。
+  `GameSession`。启动器图标与桌面/旧版使用同一套橙底“2048”设计；TDL 权重不进入
+  APK，标准难度改走第一方 PolicyExpectimax 回退。Android Debug 也会用 `-O2` 编译
+  第一方引擎（此前核心/AI 是 `-O0`，困难+最强在 Android 14 模拟器上每步约 0.3–0.9 秒）。
 - **工程门禁**：`scripts/kit-check.ps1 -Config both` 同时检查 C++ 格式/静态分析/构建/
   CTest，以及前端 JS 语法、Node 单测、语法负例和 Android Web 资产同步。
 
@@ -69,8 +78,8 @@
 - **未完成/边界**：S4 实现进行中，S5 候选证据尚未批准；Android 已在 API 24/28/30/34/35
   x86_64 模拟器做启动/兼容回归（API 34/35 为完整 UI 交互验证），但还没有在用户真机上
   完成最终复测；系统 WebView 过旧时布局仍不完整，建议保持 Android System WebView 更新。
-  Android 上没有 TDL 权重；标准 1000 局 400k 的 SHOULD 未达到，hard 25 万目标未达。
-  不要把未运行过的检查写成通过。
+  Android 上没有 TDL 权重，标准难度回退后棋力弱于桌面 TDL；标准 1000 局 400k 的
+  SHOULD 未达到，hard 25 万目标未达。不要把未运行过的检查写成通过。
 
 ## 目录
 
