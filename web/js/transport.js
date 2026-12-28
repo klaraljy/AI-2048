@@ -145,6 +145,14 @@ export class HostTransport {
     return this._post('new_game', payload);
   }
 
+  async restoreGame({ seed, difficulty, moves }) {
+    return this._post('restore_game', {
+      seed: String(seed),
+      difficulty,
+      moves: String(moves),
+    });
+  }
+
   async move(direction) {
     return this._post('move', { direction });
   }
@@ -259,6 +267,14 @@ export class NativeHostTransport {
     const payload = { difficulty };
     if (seed !== undefined && seed !== null) payload.seed = String(seed);
     return this._post('new_game', payload);
+  }
+
+  async restoreGame({ seed, difficulty, moves }) {
+    return this._post('restore_game', {
+      seed: String(seed),
+      difficulty,
+      moves: String(moves),
+    });
   }
 
   async move(direction) {

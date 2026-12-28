@@ -57,6 +57,13 @@ public final class NativeBridge {
         });
     }
 
+    @JavascriptInterface
+    public void setAutoRunning(boolean running) {
+        if (!disposed) {
+            activity.setAutoRunning(running);
+        }
+    }
+
     public void dispose() {
         if (disposed) {
             return;

@@ -116,6 +116,21 @@ if(WIN32 AND AI2048_BUILD_DESKTOP_TOOLS)
     ai2048_host
     PRIVATE ai2048_session ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options Threads::Threads ws2_32 bcrypt
   )
+
+  set(AI2048_LAUNCHER_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/ai2048.ico")
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/desktop/launcher.rc.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/launcher.rc"
+    @ONLY
+  )
+  add_executable(
+    ai2048_launcher
+    WIN32
+      src/desktop/launcher.cpp
+      "${CMAKE_CURRENT_BINARY_DIR}/launcher.rc"
+  )
+  set_target_properties(ai2048_launcher PROPERTIES OUTPUT_NAME "AI-2048-2")
+  target_link_libraries(ai2048_launcher PRIVATE shell32 user32 gdi32 ws2_32 advapi32)
 endif()
 
 if(AI2048_BUILD_DESKTOP_TOOLS)

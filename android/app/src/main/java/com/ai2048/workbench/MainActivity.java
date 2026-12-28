@@ -1,6 +1,9 @@
 package com.ai2048.workbench;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
@@ -9,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -34,6 +38,7 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private NativeBridge bridge;
     private FrameLayout rootView;
+    private boolean notificationPermissionRequested = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -145,6 +150,36 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Called from the JS bridge when AI auto-play starts or stops. */
+    public void setAutoRunning(final boolean running) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (running) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                Intent service = new Intent(this, AutoRunService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(service);
+                } else {
+                    startService(service);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                                != PackageManager.PERMISSION_GRANTED
+                        && !notificationPermissionRequested) {
+                    notificationPermissionRequested = true;
+                    requestPermissions(
+                            new String[] {Manifest.permission.POST_NOTIFICATIONS},
+                            2048);
+                }
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                stopService(new Intent(this, AutoRunService.class));
+            }
+        });
+    }
+
     private static String mimeType(String path) {
         if (path.endsWith(".html")) {
             return "text/html";
@@ -174,6 +209,8 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopService(new Intent(this, AutoRunService.class));
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (webView != null) {
             webView.removeJavascriptInterface("AI2048Native");
         }

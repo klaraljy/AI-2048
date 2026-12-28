@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AI-2048-2</string>
+    <string name="auto_run_channel_name">AI 自动演示</string>
+    <string name="auto_run_title">AI-2048-2</string>
+    <string name="auto_run_text">AI 自动演示运行中，点击返回游戏</string>
 </resources>

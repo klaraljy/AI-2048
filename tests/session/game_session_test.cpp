@@ -114,5 +114,42 @@ TEST(GameSessionTest, HellStrongStrengthUsesExactSpawnerLookahead) {
   EXPECT_NE(expert.find("hell-exact-spawner-6"), std::string::npos);
 }
 
+TEST(GameSessionTest, RestoreGameReplaysSeedAndMoveHistory) {
+  GameSession session("");
+  ASSERT_NE(
+      session.HandleBlocking(MakeRequest(1, "new_game", R"({"difficulty":"hard","seed":"12345"})"))
+          .find(R"("ok":true)"),
+      std::string::npos);
+  const std::array<const char*, 4> directions = {"up", "down", "left", "right"};
+  const std::array<char, 4> saved = {'U', 'D', 'L', 'R'};
+  std::string moves;
+  for (int attempt = 0; attempt < 80 && moves.size() < 8; ++attempt) {
+    const auto index = static_cast<std::size_t>(attempt % 4);
+    const std::string response = session.HandleBlocking(
+        MakeRequest(static_cast<std::uint64_t>(attempt) + 10U, "move",
+                    std::string("{\"direction\":\"") + directions[index] + "\"}"));
+    if (response.find(R"("moved":true)") != std::string::npos) {
+      moves.push_back(saved[index]);
+    }
+  }
+  ASSERT_EQ(moves.size(), 8U);
+  const std::string before_restore = session.HandleBlocking(MakeRequest(500, "state"));
+  const std::string restored = session.HandleBlocking(
+      MakeRequest(501, "restore_game",
+                  std::string(R"({"difficulty":"hard","seed":"12345","moves":")") + moves + "\"}"));
+  ASSERT_NE(restored.find(R"("ok":true)"), std::string::npos) << restored;
+  const std::string after_restore = session.HandleBlocking(MakeRequest(500, "state"));
+  EXPECT_EQ(before_restore, after_restore);
+  const std::string undo = session.HandleBlocking(MakeRequest(502, "undo"));
+  EXPECT_NE(undo.find(R"("undone":true)"), std::string::npos);
+
+  const std::string before_rejected = session.HandleBlocking(MakeRequest(500, "state"));
+  const std::string rejected = session.HandleBlocking(
+      MakeRequest(503, "restore_game", R"({"difficulty":"hard","seed":"12345","moves":"UX"})"));
+  EXPECT_NE(rejected.find("bad_restore"), std::string::npos);
+  const std::string after_rejected = session.HandleBlocking(MakeRequest(500, "state"));
+  EXPECT_EQ(before_rejected, after_rejected);
+}
+
 }  // namespace
 }  // namespace ai2048::session

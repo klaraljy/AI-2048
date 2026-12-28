@@ -16,6 +16,7 @@ ID 的滑动/合并动画、`animateUndo` 反向滑动、庆祝烟花、WebAudio
 | `js/main.js` | 旧装配层；状态胶水改为接收 C++ snapshot 与 `step` 轨迹 |
 | `js/transport.js` | 同源 WebSocket 协议；只连 `ai2048-host`，无 JS 规则回退 |
 | `js/config.js` | 四档难度与三档 AI 强度的数据（保留旧控件与默认值） |
+| `js/persistence.js` | 设置与当前对局存档（种子 + 有效移动序列，恢复时由 C++ 重放） |
 
 旧 `game.js` 和 `rng.js` 的 JS 规则实现没有进入新前端：棋盘、生成、计分、撤销与
 AI 全部由 C++ `GameSession` 产生。页面里的 `game` 只是当前 snapshot 的只读视图。
@@ -50,6 +51,11 @@ AdversarialSpawner 深搜 5/6 步；生成规则仍使用冻结的第一方简�
 - AI 异步搜索期间输入锁/按钮会禁用；`stateEpoch` 防止新开一局后被旧回包覆盖。
 - 最高分使用按 ruleset 分开的 `ai2048.best.v2.<ruleset>`；旧 `ai2048.best` 保留
   不动、不混入新记录。旧默认值保持：困难 + 最强、速度中等。
+- 设置保存在 `ai2048.settings.v1`；当前对局保存在 `ai2048.game.v1`（种子、难度、有效移动
+  字符串，版本 1），每次有效移动/撤销后写入，重新打开时交给 C++ 引擎重放恢复。AI 自动
+  演示重启后默认暂停。
+- 桌面/Android 的 AI 自动演示会通知原生壳：Android 设置屏幕常亮并启动前台服务通知，
+  切后台/息屏时继续运行；手动游玩不启动后台服务。强制停止应用后靠上面的存档恢复。
 
 ## 验证
 

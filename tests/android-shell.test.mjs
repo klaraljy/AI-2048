@@ -136,6 +136,32 @@ check(
   )
 );
 
+// 5. 自动演示的前台服务/息屏保护静态回归。
+const mainActivity = readFileSync(
+  join(ANDROID_MAIN, 'java', 'com', 'ai2048', 'workbench', 'MainActivity.java'),
+  'utf8'
+);
+const autoService = readFileSync(
+  join(ANDROID_MAIN, 'java', 'com', 'ai2048', 'workbench', 'AutoRunService.java'),
+  'utf8'
+);
+check(
+  'Android AI 自动演示具备屏幕常亮与前台服务',
+  manifest.includes('android.permission.WAKE_LOCK') &&
+    manifest.includes('android.permission.FOREGROUND_SERVICE_SPECIAL_USE') &&
+    manifest.includes('android:name=".AutoRunService"') &&
+    mainActivity.includes('FLAG_KEEP_SCREEN_ON') &&
+    mainActivity.includes('startForegroundService') &&
+    autoService.includes('PARTIAL_WAKE_LOCK') &&
+    nativeBridge.includes('setAutoRunning')
+);
+check(
+  'Android 自动演示通知权限按 API 33+ 动态请求',
+  manifest.includes('android.permission.POST_NOTIFICATIONS') &&
+    mainActivity.includes('Manifest.permission.POST_NOTIFICATIONS') &&
+    mainActivity.includes('Build.VERSION_CODES.TIRAMISU')
+);
+
 console.log('');
 if (failures > 0) {
   console.error(`android shell 测试失败：${failures} 项`);

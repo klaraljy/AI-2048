@@ -56,6 +56,7 @@ class GameSession {
  private:
   [[nodiscard]] std::string HandleLocked(const protocol::Request& request);
   [[nodiscard]] std::string NewGame(const protocol::Request& request);
+  [[nodiscard]] std::string RestoreGame(const protocol::Request& request);
   [[nodiscard]] std::string Move(const protocol::Request& request);
 
   std::mutex mutex_;

@@ -110,8 +110,11 @@ try {
   Write-Host "=== KIT gate: clang-tidy ($tidyPreset compile_commands) ==="
   # The upstream monolith is included by this bridge and built with -w; don't run our tidy
   # checks over third-party code. The bridge's small first-party wrapper is format-checked.
+  # The desktop launcher is Win32 glue: the MSVC-built clang-tidy cannot parse MinGW's
+  # windows.h/shellapi.h; it is still clang-format checked and built/tested as a GUI target.
   foreach ($file in $sources | Where-Object {
-      $_.Extension -eq '.cpp' -and $_.Name -ne 'tdl2048_upstream_bridge.cpp'
+      $_.Extension -eq '.cpp' -and $_.Name -ne 'tdl2048_upstream_bridge.cpp' -and
+      $_.FullName -notlike '*\src\desktop\launcher.cpp'
     }) {
     $relative = [System.IO.Path]::GetRelativePath($root, $file.FullName)
     $tidyConfig = if ($relative.StartsWith('tests\')) { 'tests\.clang-tidy' } else { '.clang-tidy' }

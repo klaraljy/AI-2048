@@ -11,3 +11,4 @@ android/app/.cxx/
 android/app/.externalNativeBuild/
 android/local.properties
 /android/app/src/main/assets/weights/
+/dist/

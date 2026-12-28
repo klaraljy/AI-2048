@@ -36,6 +36,7 @@ constexpr int kExactHellStandardDepth = 5;
 constexpr int kExactHellStrongDepth = 6;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
+constexpr std::size_t kMaxRestoreMoves = 1000000U;
 
 [[nodiscard]] int PolicyFallbackDepth(core::RulesetId ruleset, std::string_view strength) {
   int depth = (strength == "standard" || strength == "strong" || strength == "expert")
@@ -86,6 +87,21 @@ void SetError(std::string* error, const std::string& message) {
     return core::Direction::kRight;
   }
   return std::nullopt;
+}
+
+[[nodiscard]] std::optional<core::Direction> ParseRestoreDirection(char character) {
+  switch (character) {
+    case 'U':
+      return core::Direction::kUp;
+    case 'D':
+      return core::Direction::kDown;
+    case 'L':
+      return core::Direction::kLeft;
+    case 'R':
+      return core::Direction::kRight;
+    default:
+      return std::nullopt;
+  }
 }
 
 [[nodiscard]] std::optional<std::uint64_t> ParseSeed(std::string_view text) {
@@ -228,6 +244,9 @@ std::string GameSession::HandleLocked(const protocol::Request& request) {
   if (request.op == "new_game") {
     return NewGame(request);
   }
+  if (request.op == "restore_game") {
+    return RestoreGame(request);
+  }
   if (request.op == "state") {
     if (!game_.has_value()) {
       return protocol::ErrorResponse(request.id, "no_game", "no active game");
@@ -284,6 +303,59 @@ std::string GameSession::NewGame(const protocol::Request& request) {
   if (!game.has_value()) {
     game_.reset();
     return protocol::ErrorResponse(request.id, "new_game_failed", "could not create game");
+  }
+  game_ = std::move(game.value());
+  ++generation_;
+  std::string result = "{\"seed\":\"" + std::to_string(*seed) + "\",";
+  result += SnapshotResponse(*game_);
+  result += "}";
+  return protocol::OkResponse(request.id, result);
+}
+
+// Rebuilds the exact engine state from the saved seed and active move sequence. This keeps the
+// rules, RNG, deterministic hell spawner and undo history in one place: the C++ core.
+std::string GameSession::RestoreGame(const protocol::Request& request) {
+  std::string difficulty = "normal";
+  const auto difficulty_found = request.payload.find("difficulty");
+  if (difficulty_found != request.payload.end()) {
+    difficulty = difficulty_found->second;
+  }
+  const auto ruleset = DifficultyToRuleset(difficulty);
+  if (!ruleset.has_value()) {
+    return protocol::ErrorResponse(request.id, "bad_difficulty", "unknown difficulty");
+  }
+  const auto seed_found = request.payload.find("seed");
+  if (seed_found == request.payload.end()) {
+    return protocol::ErrorResponse(request.id, "bad_seed", "seed is required for restore");
+  }
+  const auto seed = ParseSeed(seed_found->second);
+  if (!seed.has_value()) {
+    return protocol::ErrorResponse(request.id, "bad_seed", "seed must be an unsigned integer");
+  }
+  std::string moves;
+  const auto moves_found = request.payload.find("moves");
+  if (moves_found != request.payload.end()) {
+    moves = moves_found->second;
+  }
+  if (moves.size() > kMaxRestoreMoves) {
+    return protocol::ErrorResponse(request.id, "bad_restore", "saved move sequence is too long");
+  }
+  auto game = core::Game::New(*ruleset, *seed,
+                              *ruleset == core::RulesetId::kHellV1 ? hell_spawner_.get() : nullptr);
+  if (!game.has_value()) {
+    return protocol::ErrorResponse(request.id, "new_game_failed", "could not create game");
+  }
+  for (const char character : moves) {
+    const auto direction = ParseRestoreDirection(character);
+    if (!direction.has_value()) {
+      return protocol::ErrorResponse(request.id, "bad_restore",
+                                     "saved move sequence contains an invalid direction");
+    }
+    const core::MoveOutcome outcome = game->ApplyMove(direction.value());
+    if (!outcome.move.moved) {
+      return protocol::ErrorResponse(request.id, "bad_restore",
+                                     "saved move sequence cannot be replayed");
+    }
   }
   game_ = std::move(game.value());
   ++generation_;

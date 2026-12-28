@@ -17,7 +17,17 @@ import { Sound } from './sound.js';
 import { Celebration } from './celebration.js';
 import { createTransport } from './transport.js';
 import {
+  appendSavedMove,
+  clearGameSave,
+  loadGameSave,
+  loadSettings,
+  popSavedMove,
+  saveGameSave,
+  saveSettings,
+} from './persistence.js';
+import {
   SPEED,
+  STRENGTH,
   strengthOptions,
   strengthsDetail,
   speedOptions,
@@ -146,6 +156,23 @@ function writeBest(difficulty, value) {
   }
 }
 
+function saveCurrentSettings() {
+  saveSettings(localStorage, {
+    difficulty: currentDifficulty(),
+    strength: el.strength ? el.strength.value : DEFAULT_STRENGTH,
+    speed: el.speed ? el.speed.value : 'medium',
+  });
+}
+
+function saveCurrentGame() {
+  if (!game || game.gameOver || game.seed === null || game.seed === undefined) return;
+  saveGameSave(localStorage, {
+    seed: game.seed,
+    difficulty: currentDifficulty(),
+    moves: moveHistory,
+  });
+}
+
 function boardFromFlat(flat) {
   const board = [];
   for (let row = 0; row < 4; row++) {
@@ -196,6 +223,8 @@ const celebration = new Celebration({
 
 let game = null;
 let best = 0;
+/** 当前局从开局到现在的有效移动序列（U/D/L/R），用于恢复与撤销后同步存档。 */
+let moveHistory = '';
 /** 本局已经庆祝过的最大块（同一个值只庆祝一次，避免每步都放）。 */
 let maxCelebrated = 0;
 /** 2048 里程碑只庆祝一次。 */
@@ -366,6 +395,12 @@ async function performMove(direction) {
   const step = result.step;
   const seed = game.seed;
   game = viewFromSnapshot(result.snapshot, seed);
+  moveHistory = appendSavedMove(moveHistory, direction);
+  if (game.gameOver) {
+    clearGameSave(localStorage);
+  } else {
+    saveCurrentGame();
+  }
   lastMove = direction;
 
   // 快档跳过动画：跑测试时"尽量快出结果"（见 config.js 的 SPEED.instant）。
@@ -455,6 +490,12 @@ async function doUndo() {
     return;
   }
   game = viewFromSnapshot(result.snapshot, game.seed);
+  moveHistory = popSavedMove(moveHistory);
+  if (game.gameOver) {
+    clearGameSave(localStorage);
+  } else {
+    saveCurrentGame();
+  }
 
   sound.play('undo');
   hideOverlay();
@@ -613,6 +654,13 @@ function rulesHtml() {
   </table>
   <p class="rule-note">只影响「AI操作」连跑时每步之间的停顿，不影响 AI 的下棋水平。</p>
 
+  <h3>存档与后台</h3>
+  <ul>
+    <li>每次有效移动后自动保存当前对局、难度/强度/速度设置；重新打开会自动接上，AI 自动演示默认暂停。</li>
+    <li>最高分按难度分别保存；强制停止或进程被回收后恢复到最后一次成功保存的局面。</li>
+    <li>Android 上 AI 自动演示时保持屏幕常亮，切到后台会以前台服务继续并显示通知；停止 AI 自动演示即停止后台运行。</li>
+  </ul>
+
   <h3>快捷键</h3>
   <ul>
     <li><strong>方向键</strong> 或 <strong>W A S D</strong>：移动；手机上直接滑动</li>
@@ -682,6 +730,7 @@ async function aiStep() {
 function startAuto() {
   if (autoRunning) return;
   autoRunning = true;
+  notifyNativeAutoRunning(true);
   el.aiAuto.classList.add('active');
   // ⚠️ 不写 el.aiAuto.textContent —— 那会把按钮里的 <svg> 一起删掉
   // （图标之所以长期不显示，就是这两行造成的）。播放/暂停由 CSS 按
@@ -716,6 +765,7 @@ function startAuto() {
 
 function stopAuto() {
   autoRunning = false;
+  notifyNativeAutoRunning(false);
   if (autoTimer !== null) {
     clearTimeout(autoTimer);
     autoTimer = null;
@@ -723,6 +773,17 @@ function stopAuto() {
   el.aiAuto.classList.remove('active');
   el.aiAuto.title = 'AI 自动演示';
   refreshControls();
+}
+
+function notifyNativeAutoRunning(running) {
+  const bridge = window.AI2048Native;
+  if (bridge && typeof bridge.setAutoRunning === 'function') {
+    try {
+      bridge.setAutoRunning(running === true);
+    } catch (error) {
+      // The web/browser build has no Android auto-run service; do not interrupt the game.
+    }
+  }
 }
 
 /**
@@ -771,6 +832,45 @@ async function yieldToBrowser() {
 
 // ------------------------------------------------------------------ 装配
 
+async function restoreSavedGame(save) {
+  if (!save || !DIFFICULTY[save.difficulty] || save.difficulty !== currentDifficulty()) {
+    return false;
+  }
+  const epoch = ++stateEpoch;
+  actionPending = true;
+  refreshControls();
+  let result;
+  try {
+    result = await transport.restoreGame({
+      seed: save.seed,
+      difficulty: save.difficulty,
+      moves: save.moves,
+    });
+  } catch (error) {
+    if (epoch !== stateEpoch) return false;
+    actionPending = false;
+    refreshControls();
+    return false;
+  }
+  if (epoch !== stateEpoch) return false;
+  actionPending = false;
+  if (!result || !result.snapshot || result.snapshot.game_over) {
+    refreshControls();
+    return false;
+  }
+  game = viewFromSnapshot(result.snapshot, result.seed);
+  moveHistory = save.moves;
+  best = readBest(save.difficulty);
+  lastMove = null;
+  maxCelebrated = 0;
+  celebrated2048 = false;
+  renderer.reset(game.board, { score: game.score, best });
+  refreshBestHighlight();
+  refreshControls();
+  celebration.relayout();
+  return true;
+}
+
 async function newGame() {
   stopAuto();
   hideOverlay();
@@ -799,6 +899,7 @@ async function newGame() {
 
   // 难度是**规则**的一部分，由 host 的 new_game 决定；UI 只显示 snapshot。
   game = viewFromSnapshot(result.snapshot, result.seed);
+  moveHistory = '';
   best = readBest(difficulty);
   lastMove = null;
   maxCelebrated = 0;
@@ -808,6 +909,7 @@ async function newGame() {
   refreshBestHighlight();
   refreshControls();
   celebration.relayout();
+  saveCurrentGame();
 }
 
 /**
@@ -893,10 +995,21 @@ function updateAiChannelHint() {
 async function boot() {
   updateMuteIcon(sound.muted);
 
-  if (el.difficulty) fillSelect(el.difficulty, difficultyOptions(), DEFAULT_DIFFICULTY);
+  const savedSettings = loadSettings(localStorage);
+  const initialDifficulty =
+    savedSettings && DIFFICULTY[savedSettings.difficulty]
+      ? savedSettings.difficulty
+      : DEFAULT_DIFFICULTY;
+  const initialStrength =
+    savedSettings && STRENGTH[savedSettings.strength]
+      ? savedSettings.strength
+      : DEFAULT_STRENGTH;
+  const initialSpeed =
+    savedSettings && SPEED[savedSettings.speed] ? savedSettings.speed : 'medium';
+  if (el.difficulty) fillSelect(el.difficulty, difficultyOptions(), initialDifficulty);
   // 默认强度与难度都取最高档（用户要求：默认最难 + 最强）
-  fillSelect(el.strength, strengthOptions(), DEFAULT_STRENGTH);
-  fillSelect(el.speed, speedOptions(), 'medium');
+  fillSelect(el.strength, strengthOptions(), initialStrength);
+  fillSelect(el.speed, speedOptions(), initialSpeed);
   for (const select of [el.difficulty, el.strength, el.speed]) {
     try {
       setupSelectMenu(select);
@@ -941,7 +1054,16 @@ async function boot() {
   // 界面上写着"入门·看 2 步"而实际跑的是深度 8 —— 参数与实际不符比没有参数更糟。
   await applyStrength();
 
-  await newGame();
+  const savedGame = loadGameSave(localStorage);
+  let restored = false;
+  if (savedGame) {
+    restored = await restoreSavedGame(savedGame);
+    if (!restored) {
+      clearGameSave(localStorage);
+      showNotice('上次对局存档无法恢复，已开始新游戏。');
+    }
+  }
+  if (!restored) await newGame();
 
   el.newGameButton.addEventListener('click', () => void newGame());
   el.undo.addEventListener('click', () => void doUndo());
@@ -956,13 +1078,17 @@ async function boot() {
   el.rulesModal.addEventListener('click', (event) => {
     if (event.target === el.rulesModal) hideRules();
   });
-  el.strength.addEventListener('change', () => void applyStrength());
+  el.strength.addEventListener('change', () => {
+    saveCurrentSettings();
+    void applyStrength();
+  });
   // 速度只影响下一步之后的间隔，不需要打断正在进行的演示
-  el.speed.addEventListener('change', () => {});
+  el.speed.addEventListener('change', () => saveCurrentSettings());
   // 难度是规则的一部分，改档必须重开一局 ——
   // 否则同一局会前半段一套生成规则、后半段另一套，分数失去意义。
   // 还要同步告诉引擎：难度是 AI 的世界模型，不同步的话它会按旧规则评估走子。
   el.difficulty.addEventListener('change', () => {
+    saveCurrentSettings();
     void newGame();
     void applyStrength();
   });
@@ -984,8 +1110,11 @@ async function boot() {
     if (!document.hidden) {
       renderer.relayout();
       celebration.relayout();
+    } else {
+      saveCurrentGame();
     }
   });
+  window.addEventListener('pagehide', saveCurrentGame);
 
   // 供 Android 的 WebView 桥接使用（里程碑 6）。
   // 只暴露必要动作，不让外部拿到内部对象。
