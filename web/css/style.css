@@ -91,6 +91,58 @@ body {
   max-width: 560px;
 }
 
+/* ------------------------------------------------------------------ 模式入口
+   标准端/创造端共用的顶部入口。AI-only Android 大包（no-creative）不显示；
+   创造端页面本身也包含同样的导航，方便返回 4×4。 */
+
+.mode-nav {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  max-width: var(--board-size);
+  margin: 0 auto 12px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(80, 51, 45, 0.34);
+}
+
+.mode-tab {
+  flex: 1 1 0;
+  display: block;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--panel-text);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background 120ms ease;
+}
+
+.mode-tab:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.mode-tab:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.mode-tab.active {
+  background: var(--panel);
+  color: var(--panel-text);
+}
+
+.no-creative .mode-nav {
+  display: none;
+}
+
+/* 无 AI Android 小包只保留标准玩法与创造端；不显示任何 AI 控件/快捷提示。 */
+.no-ai [data-ai-only] {
+  display: none !important;
+}
+
 /* ------------------------------------------------------------------ 顶栏 */
 
 .topbar {

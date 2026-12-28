@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.31.6)
 project(ai2048 VERSION 0.1.0 LANGUAGES CXX)
 
 option(AI2048_BUILD_DESKTOP_TOOLS "Build Windows bench/CLI/host tools and tests" ON)
+option(AI2048_ENABLE_AI "Build first-party move AI and the TDL bridge" ON)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +29,10 @@ if(ANDROID)
   target_compile_options(ai2048_compile_options INTERFACE $<$<CONFIG:Debug>:-O2>)
 endif()
 
+if(AI2048_BUILD_DESKTOP_TOOLS AND NOT AI2048_ENABLE_AI)
+  message(FATAL_ERROR "Desktop tools/tests require AI2048_ENABLE_AI=ON; Android noai builds disable both.")
+endif()
+
 # KIT smoke target: proves the toolchain/gates before product code exists.
 add_library(ai2048_kit_probe STATIC src/kit/kit_probe.cpp)
 target_include_directories(ai2048_kit_probe PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -45,45 +50,53 @@ add_library(
 target_include_directories(ai2048_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_core PUBLIC ai2048_compile_options)
 
-add_library(ai2048_tdl2048_bridge STATIC src/ai/tdl2048_upstream_bridge.cpp)
-target_include_directories(ai2048_tdl2048_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(ai2048_tdl2048_bridge PRIVATE Threads::Threads)
-target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
-# Upstream is research code (MIT, vendored with a minimal Android/Clang compatibility patch);
-# do not force our strict first-party flags on it.
-target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
-# The upstream search is performance-critical too; Debug builds otherwise compile it at -O0.
-target_compile_options(ai2048_tdl2048_bridge PRIVATE $<$<CONFIG:Debug>:-O2>)
-if(ANDROID)
-  # Android libc++ rejects the upstream's std-trait specializations unless this legacy warning is
-  # relaxed, and the x86 NDK clang lacks the x86rotate builtins used by its fast path. Shared
-  # memory is a Linux multi-process training optimization; Android loads weights into the app
-  # process and uses the heap.
-  target_compile_definitions(
-    ai2048_tdl2048_bridge PRIVATE NOSHM PREFER_GENERAL_INSTRUCTIONS
-  )
-  target_compile_options(ai2048_tdl2048_bridge PRIVATE -Wno-invalid-specialization)
-  target_link_libraries(ai2048_tdl2048_bridge PUBLIC android)
+if(AI2048_ENABLE_AI)
+  add_library(ai2048_tdl2048_bridge STATIC src/ai/tdl2048_upstream_bridge.cpp)
+  target_include_directories(ai2048_tdl2048_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(ai2048_tdl2048_bridge PRIVATE Threads::Threads)
+  target_compile_definitions(ai2048_tdl2048_bridge PRIVATE COMMIT_ID=a99f620)
+  # Upstream is research code (MIT, vendored with a minimal Android/Clang compatibility patch);
+  # do not force our strict first-party flags on it.
+  target_compile_options(ai2048_tdl2048_bridge PRIVATE -w)
+  # The upstream search is performance-critical too; Debug builds otherwise compile it at -O0.
+  target_compile_options(ai2048_tdl2048_bridge PRIVATE $<$<CONFIG:Debug>:-O2>)
+  if(ANDROID)
+    # Android libc++ rejects the upstream's std-trait specializations unless this legacy warning is
+    # relaxed, and the x86 NDK clang lacks the x86rotate builtins used by its fast path. Shared
+    # memory is a Linux multi-process training optimization; Android loads weights into the app
+    # process and uses the heap.
+    target_compile_definitions(
+      ai2048_tdl2048_bridge PRIVATE NOSHM PREFER_GENERAL_INSTRUCTIONS
+    )
+    target_compile_options(ai2048_tdl2048_bridge PRIVATE -Wno-invalid-specialization)
+    target_link_libraries(ai2048_tdl2048_bridge PUBLIC android)
+  endif()
 endif()
 
 add_library(
   ai2048_ai
   STATIC
-    src/ai/adversarial_advisor.cpp
     src/ai/adversarial_spawner.cpp
-    src/ai/baseline_advisor.cpp
     src/ai/board_evaluation.cpp
-    src/ai/greedy_advisor.cpp
-    src/ai/hell_exact_advisor.cpp
-    src/ai/hard_hybrid_advisor.cpp
-    src/ai/policy_expectimax_advisor.cpp
-    src/ai/strong_board_evaluation.cpp
-    src/ai/tdl_adaptive_advisor.cpp
-    src/ai/tdl2048_advisor.cpp
 )
 target_include_directories(ai2048_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_ai PUBLIC ai2048_core ai2048_compile_options)
-target_link_libraries(ai2048_ai PUBLIC ai2048_tdl2048_bridge)
+if(AI2048_ENABLE_AI)
+  target_sources(
+    ai2048_ai
+    PRIVATE
+      src/ai/adversarial_advisor.cpp
+      src/ai/baseline_advisor.cpp
+      src/ai/greedy_advisor.cpp
+      src/ai/hell_exact_advisor.cpp
+      src/ai/hard_hybrid_advisor.cpp
+      src/ai/policy_expectimax_advisor.cpp
+      src/ai/strong_board_evaluation.cpp
+      src/ai/tdl_adaptive_advisor.cpp
+      src/ai/tdl2048_advisor.cpp
+  )
+  target_link_libraries(ai2048_ai PUBLIC ai2048_tdl2048_bridge)
+endif()
 
 if(AI2048_BUILD_DESKTOP_TOOLS)
   add_library(
@@ -108,6 +121,7 @@ target_link_libraries(ai2048_protocol PUBLIC ai2048_core ai2048_compile_options)
 add_library(ai2048_session STATIC src/session/game_session.cpp)
 target_include_directories(ai2048_session PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ai2048_session PUBLIC ai2048_protocol ai2048_ai ai2048_core ai2048_compile_options)
+target_compile_definitions(ai2048_session PRIVATE AI2048_ENABLE_AI=$<BOOL:${AI2048_ENABLE_AI}>)
 
 if(WIN32 AND AI2048_BUILD_DESKTOP_TOOLS)
   add_executable(ai2048_host src/host/main.cpp)

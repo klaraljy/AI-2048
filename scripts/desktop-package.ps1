@@ -34,11 +34,13 @@ $weightsName = Split-Path -Leaf $Weights
 Copy-Item -LiteralPath $Weights -Destination (Join-Path $weightsDir $weightsName)
 
 @"
-AI-2048-2 desktop
+AI-2048-2 desktop (standard 4x4 + Creative Workshop)
 
 Double-click AI-2048-2.exe. It starts the C++ engine hidden and opens the game in the
 default browser; a tray icon lets you reopen the game or exit cleanly. There is no console
 window. The launcher uses web/ and weights/ next to itself.
+The top mode bar switches between "4x4" (standard C++ rules and the existing AI) and
+"Creative Workshop" (standalone pure-JS modes with no move AI).
 Bundled weights: weights/$weightsName.
 Set AI2048_WEIGHTS to override the weight file. The launcher prefers a full 4x6patt.w over
 the compact 4x6patt-q8-b16.bin when both are present.

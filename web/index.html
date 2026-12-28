@@ -22,6 +22,10 @@
   </head>
   <body>
     <div class="app">
+      <nav class="mode-nav" aria-label="游戏模式">
+        <a class="mode-tab active" href="./index.html" aria-current="page">4×4</a>
+        <a class="mode-tab" href="./creative.html">创造工坊</a>
+      </nav>
       <header class="topbar">
         <h1 class="title">2048</h1>
         <div class="scores">
@@ -68,7 +72,7 @@
           <select id="difficulty" aria-label="难度"></select>
         </div>
         <!-- 线性图标：大脑 = AI 强度 -->
-        <div class="ctl" id="ctl-strength" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+        <div class="ctl" id="ctl-strength" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false" data-ai-only>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 5.5a3 3 0 0 0-5.6-1.5A2.8 2.8 0 0 0 4 7.6 2.9 2.9 0 0 0 4.6 13 3 3 0 0 0 8 18.5 2.9 2.9 0 0 0 12 18z" />
             <path d="M12 5.5a3 3 0 0 1 5.6-1.5A2.8 2.8 0 0 1 20 7.6 2.9 2.9 0 0 1 19.4 13 3 3 0 0 1 16 18.5 2.9 2.9 0 0 1 12 18z" />
@@ -77,7 +81,7 @@
           <select id="strength" aria-label="AI 强度"></select>
         </div>
         <!-- 线性图标：闪电 = AI 速度 -->
-        <div class="ctl" id="ctl-speed" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+        <div class="ctl" id="ctl-speed" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false" data-ai-only>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M13 3 5.5 13.5H11L10 21l7.5-10.5H12z" />
           </svg>
@@ -119,7 +123,7 @@
           而且 newGame() 里会调 stopAuto()，所以**页面一打开图标就已经没了**，
           表现为"这个按钮的图标永远不跟随配色"。
         -->
-        <button id="ai-auto" type="button" class="ghost icon-btn" title="AI 自动演示">
+        <button id="ai-auto" type="button" class="ghost icon-btn" title="AI 自动演示" data-ai-only>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <!-- 播放：实心三角 -->
             <path class="ai-play" d="M8 5.5v13l10-6.5z" />
@@ -134,7 +138,7 @@
           线性图标：三角 + 竖线 = 单步。
           用「走一步」而不是「快进」语义：这里是让 AI 走一步，不是加速播放。
         -->
-        <button id="ai-step" type="button" class="ghost icon-btn" title="AI 走一步（空格）">
+        <button id="ai-step" type="button" class="ghost icon-btn" title="AI 走一步（空格）" data-ai-only>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 5.5v13l9-6.5z" />
             <path d="M18 5.5v13" />
@@ -223,7 +227,7 @@
           <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　
           <kbd>R</kbd> 重开，<kbd>U</kbd> 撤销，<kbd>M</kbd> 静音，
-          <kbd>空格</kbd> 让 AI 走一步。
+          <span data-ai-only><kbd>空格</kbd> 让 AI 走一步。</span>
         </p>
       </div>
     </div>

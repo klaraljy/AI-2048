@@ -1,0 +1,450 @@
+/* ===========================================================================
+   创造工坊（无走棋 AI 的玩法页）
+
+   复用 style.css 的色板/字体/棋盘/按钮/规则弹窗；这里只补创造端自己的布局和状态。
+   视觉规则：页面仍用桃色，棋盘/分数框/控件仍沿用当前标准端，不引入 Micro Lab 皮肤。
+   =========================================================================== */
+
+.creative-page {
+  align-items: flex-start;
+  touch-action: pan-y;
+}
+
+.creative-page .app.creative {
+  min-width: 0;
+}
+
+.creative-brand {
+  min-width: 0;
+}
+
+.creative-kicker {
+  margin: 5px 0 0;
+  color: rgba(255, 252, 247, 0.72);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.creative-topbar {
+  margin-bottom: 12px;
+}
+
+.creative-controls {
+  margin-bottom: 8px;
+}
+
+#ctl-mode {
+  --ctl-color: #c7b9ee;
+}
+
+#ctl-size {
+  --ctl-color: #a8e6c4;
+}
+
+#ctl-goal {
+  --ctl-color: #f2d68c;
+}
+
+#lab-open {
+  --icon-color: #f2d68c;
+}
+
+.creative-actions {
+  margin-bottom: 10px;
+}
+
+.creative-page .ctl.is-locked {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.creative-info {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  max-width: var(--board-size);
+  margin: 0 auto 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(80, 51, 45, 0.32);
+  color: var(--panel-text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.creative-info-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+#rule-summary {
+  min-width: 0;
+  font-weight: 700;
+}
+
+#step-summary {
+  flex: 0 0 auto;
+  color: #f6d3af;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.creative-info-secondary {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.queue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.queue-label {
+  margin-right: 2px;
+  color: rgba(255, 252, 247, 0.76);
+  font-size: 11px;
+}
+
+.creative-page .next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 27px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #fef0de;
+  color: var(--text-dark);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.creative-page .next.small {
+  opacity: 0.72;
+  transform: scale(0.9);
+}
+
+.creative-page .next.wild {
+  background: #c7b9ee;
+}
+
+.mini-stats {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-left: auto;
+  color: rgba(255, 252, 247, 0.8);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mini-stats b {
+  color: var(--panel-text);
+  font-size: 12px;
+}
+
+.creative-page [hidden] {
+  display: none !important;
+}
+
+.limit-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--board-size);
+  margin: 0 auto 10px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(80, 51, 45, 0.32);
+  color: var(--panel-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.limit-row select,
+.editor-panel select,
+.lab-row select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  padding: 6px 24px 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--panel-text);
+  background-color: rgba(255, 255, 255, 0.17);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--panel-text) 50%),
+    linear-gradient(135deg, var(--panel-text) 50%, transparent 50%);
+  background-position:
+    calc(100% - 13px) 50%,
+    calc(100% - 8px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.limit-row select:focus-visible,
+.editor-panel select:focus-visible,
+.lab-row select:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 2px;
+}
+
+.editor-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--board-size);
+  margin: 0 auto 10px;
+  padding: 9px 10px 10px;
+  border-radius: 10px;
+  background: rgba(80, 51, 45, 0.34);
+  color: var(--panel-text);
+  font-size: 12px;
+}
+
+.editor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.editor-head strong {
+  font-size: 13px;
+}
+
+#editor-info {
+  min-width: 0;
+  color: rgba(255, 252, 247, 0.72);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.editor-row label {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.editor-panel button {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.editor-panel #level-list {
+  flex: 1 1 150px;
+  max-width: 100%;
+}
+
+.creative-page .board-row.creative-board-row {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: var(--board-size);
+  margin: 0 auto;
+  gap: 0;
+}
+
+.creative-page .board-wrap {
+  box-shadow: 0 10px 26px rgba(80, 35, 24, 0.16);
+}
+
+.creative-page .grid-cell.wall {
+  background:
+    linear-gradient(135deg, transparent 42%, rgba(255, 252, 247, 0.26) 42%, rgba(255, 252, 247, 0.26) 48%, transparent 48%, transparent 64%, rgba(255, 252, 247, 0.26) 64%, rgba(255, 252, 247, 0.26) 70%, transparent 70%),
+    var(--board-gap);
+}
+
+.creative-page .tile.t-wild {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45);
+}
+
+.creative-page .tile.t-frozen {
+  box-shadow:
+    inset 0 0 0 2px #a9e4de,
+    inset 0 0 14px rgba(169, 228, 222, 0.55);
+}
+
+.creative-page .tile.t-frozen::after {
+  content: '冰';
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  color: #efffff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.creative-page .overlay > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.creative-page .overlay button {
+  font-size: 13px;
+}
+
+.creative-footer {
+  padding-bottom: 10px;
+}
+
+.creative-footnote {
+  margin: 8px auto 0;
+  max-width: var(--board-size);
+  color: rgba(255, 252, 247, 0.67);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------- 生成实验室 */
+
+.lab-panel {
+  gap: 12px;
+}
+
+.lab-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-presets button {
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+}
+
+.lab-presets button.active {
+  background: var(--accent);
+  color: #04322a;
+}
+
+.lab-weights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lab-weight-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-weight-row input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.lab-weight-row output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: right;
+}
+
+.lab-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-row label {
+  white-space: nowrap;
+}
+
+.lab-row select {
+  margin-right: 6px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#input-value {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  color: var(--panel-text);
+  background: rgba(0, 0, 0, 0.18);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+#input-value:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 旧 Android WebView 不支持 repeat(var(--n)) 时，JS 仍会写内联 grid-template-*。 */
+@media (max-width: 390px) {
+  .creative-kicker {
+    font-size: 9px;
+    letter-spacing: 0.7px;
+  }
+
+  .creative-info {
+    padding: 7px 8px;
+  }
+
+  .mini-stats {
+    gap: 8px;
+    font-size: 10px;
+  }
+
+  .creative-page .next {
+    min-width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+
+  .editor-panel button {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+}

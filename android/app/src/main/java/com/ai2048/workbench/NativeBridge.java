@@ -26,7 +26,9 @@ public final class NativeBridge {
 
     public NativeBridge(MainActivity activity) {
         this.activity = activity;
-        this.handle = nativeCreate(activity.getAssets(), "android-asset:weights/4x6patt-q8-b16.bin");
+        this.handle = nativeCreate(
+                activity.getAssets(),
+                BuildConfig.AI_ENABLED ? "android-asset:weights/4x6patt-q8-b16.bin" : "");
         if (this.handle == 0L) {
             throw new IllegalStateException("native session creation failed");
         }
@@ -62,6 +64,12 @@ public final class NativeBridge {
         if (!disposed) {
             activity.setAutoRunning(running);
         }
+    }
+
+    /** Lets the shared web assets hide controls that do not exist in this edition. */
+    @JavascriptInterface
+    public String getEdition() {
+        return BuildConfig.EDITION;
     }
 
     public void dispose() {

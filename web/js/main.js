@@ -16,6 +16,7 @@ import { installSelectMenuDismiss, setupSelectMenu } from './select-menu.js';
 import { Sound } from './sound.js';
 import { Celebration } from './celebration.js';
 import { createTransport } from './transport.js';
+import { readCapabilities, installCapabilityClasses } from './capabilities.js';
 import {
   appendSavedMove,
   clearGameSave,
@@ -43,6 +44,11 @@ import {
 
 const BEST_KEY_PREFIX = 'ai2048.best.v2.';
 const ENGINE_URL = readEngineUrl();
+const capabilities = readCapabilities();
+
+if (typeof document !== 'undefined') {
+  installCapabilityClasses(document, capabilities);
+}
 
 /**
  * 用 config.js 的定义填充下拉框。
@@ -314,7 +320,7 @@ const input = new Input({
   onRestart: () => newGame(),
   onUndo: () => void doUndo(),
   onToggleMute: () => toggleMute(),
-  onAiStep: () => void aiStep(),
+  onAiStep: capabilities.ai ? () => void aiStep() : null,
 });
 
 // 全局手势解锁音频。
@@ -597,33 +603,8 @@ function rulesHtml() {
   const speedRows = speedNotes()
     .map((s) => `<tr><td>${s.label}</td><td>${s.intervalMs} ms</td><td>${s.note}</td></tr>`)
     .join('');
-
-  return `
-  <h3>怎么玩</h3>
-  <ul>
-    <li>4×4 棋盘，开局两个方块。四个方向滑动，同值方块相撞合并成两倍。</li>
-    <li>每移动一次会在空格里生成一个新方块：<strong>2</strong> 或 <strong>4</strong>。</li>
-    <li>合并出的方块同一次移动内不再二次合并。</li>
-    <li>棋盘填满且四个方向都动不了时结束；分数＝所有合并出的方块值之和。</li>
-    <li>合出 <strong>2048</strong> 不弹窗打断（可以继续往上合）。</li>
-  </ul>
-
-  <h3>难度：改的是生成规则</h3>
-  <p class="rule-note">难度不是"AI 强弱"，而是新方块出现在哪、出现多大的概率。</p>
-  <table class="rule-table">
-    <tr><th>难度</th><th>新方块落点</th><th>出 4 的概率</th></tr>
-    ${diffRows}
-  </table>
-  <p class="rule-note">
-    四档难度分别由 C++ core 的 std-v1 / easy-v1 / hard-mix-v1 / hell-v1 实现。
-    地狱模式开局仍是标准随机两格，之后由确定性对手枚举全部空格×{2,4}，选对玩家最坏的
-    落点与数值；没有额外 RNG，并且人类撤销始终可用。
-  </p>
-  <p class="rule-note">
-    ⚠️ <strong>非「标准」难度的分数不可与标准难度或历史最高分比较</strong> ——
-    规则的期望收益不同：简单档天然更容易刷高分，困难档天然更难。
-  </p>
-
+  const aiSections = capabilities.ai
+    ? `
   <h3>AI 强度：改的是搜索</h3>
   <table class="rule-table">
     <tr><th>档位</th><th>新 AI 配置</th></tr>
@@ -653,19 +634,55 @@ function rulesHtml() {
     ${speedRows}
   </table>
   <p class="rule-note">只影响「AI操作」连跑时每步之间的停顿，不影响 AI 的下棋水平。</p>
+`
+    : '';
+  const aiStorageRule = capabilities.ai
+    ? '<li>Android 上 AI 自动演示时保持屏幕常亮，切到后台会以前台服务继续并显示通知；停止 AI 自动演示即停止后台运行。</li>'
+    : '';
+  const aiShortcutRule = capabilities.ai
+    ? '<li><strong>空格</strong>：让 AI 走一步</li>'
+    : '';
+
+  return `
+  <h3>怎么玩</h3>
+  <ul>
+    <li>4×4 棋盘，开局两个方块。四个方向滑动，同值方块相撞合并成两倍。</li>
+    <li>每移动一次会在空格里生成一个新方块：<strong>2</strong> 或 <strong>4</strong>。</li>
+    <li>合并出的方块同一次移动内不再二次合并。</li>
+    <li>棋盘填满且四个方向都动不了时结束；分数＝所有合并出的方块值之和。</li>
+    <li>合出 <strong>2048</strong> 不弹窗打断（可以继续往上合）。</li>
+  </ul>
+
+  <h3>难度：改的是生成规则</h3>
+  <p class="rule-note">难度不是"AI 强弱"，而是新方块出现在哪、出现多大的概率。</p>
+  <table class="rule-table">
+    <tr><th>难度</th><th>新方块落点</th><th>出 4 的概率</th></tr>
+    ${diffRows}
+  </table>
+  <p class="rule-note">
+    四档难度分别由 C++ core 的 std-v1 / easy-v1 / hard-mix-v1 / hell-v1 实现。
+    地狱模式开局仍是标准随机两格，之后由确定性对手枚举全部空格×{2,4}，选对玩家最坏的
+    落点与数值；没有额外 RNG，并且人类撤销始终可用。
+  </p>
+  <p class="rule-note">
+    ⚠️ <strong>非「标准」难度的分数不可与标准难度或历史最高分比较</strong> ——
+    规则的期望收益不同：简单档天然更容易刷高分，困难档天然更难。
+  </p>
+
+  ${aiSections}
 
   <h3>存档与后台</h3>
   <ul>
     <li>每次有效移动后自动保存当前对局、难度/强度/速度设置；重新打开会自动接上，AI 自动演示默认暂停。</li>
     <li>最高分按难度分别保存；强制停止或进程被回收后恢复到最后一次成功保存的局面。</li>
-    <li>Android 上 AI 自动演示时保持屏幕常亮，切到后台会以前台服务继续并显示通知；停止 AI 自动演示即停止后台运行。</li>
+    ${aiStorageRule}
   </ul>
 
   <h3>快捷键</h3>
   <ul>
     <li><strong>方向键</strong> 或 <strong>W A S D</strong>：移动；手机上直接滑动</li>
     <li><strong>R</strong> 重来 · <strong>U</strong> 撤回 · <strong>M</strong> 音量</li>
-    <li><strong>空格</strong>：让 AI 走一步</li>
+    ${aiShortcutRule}
   </ul>
 `;
 }
@@ -690,6 +707,7 @@ document.addEventListener('keydown', (event) => {
 // ------------------------------------------------------------------ AI
 
 async function aiStep() {
+  if (!capabilities.ai) return;
   if (renderer.busy() || actionPending || aiThinking || !game || game.gameOver) return;
   if (!transport) return;
 
@@ -728,7 +746,7 @@ async function aiStep() {
 }
 
 function startAuto() {
-  if (autoRunning) return;
+  if (!capabilities.ai || autoRunning) return;
   autoRunning = true;
   notifyNativeAutoRunning(true);
   el.aiAuto.classList.add('active');

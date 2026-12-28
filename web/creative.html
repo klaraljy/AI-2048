@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#cf8571" />
+    <title>AI-2048 · 创造工坊</title>
+    <script>
+      if (location.host === 'appassets.androidplatform.net') {
+        document.documentElement.classList.add('is-android');
+      }
+    </script>
+    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/creative.css" />
+  </head>
+  <body class="creative-page">
+    <div class="app creative">
+      <nav class="mode-nav" aria-label="游戏模式">
+        <a class="mode-tab" href="./index.html">4×4</a>
+        <a class="mode-tab active" href="./creative.html" aria-current="page">创造工坊</a>
+      </nav>
+
+      <header class="topbar creative-topbar">
+        <div class="creative-brand">
+          <h1 class="title">2048</h1>
+          <p class="creative-kicker">CREATIVE LAB · 玩法创造</p>
+        </div>
+        <div class="scores">
+          <div class="score-box">
+            <span class="score-label">当前的</span>
+            <div class="score-roll"><strong class="score-value" id="score">0</strong></div>
+          </div>
+          <div class="score-box best" id="best-box">
+            <span class="score-label">本玩法最高</span>
+            <div class="score-roll"><strong class="score-value" id="best">0</strong></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="controls creative-controls">
+        <div class="ctl" id="ctl-mode" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7.5h16M4 12h10M4 16.5h13" />
+            <path d="M17.5 11v5M15 13.5h5" />
+          </svg>
+          <select id="mode" aria-label="玩法"></select>
+        </div>
+        <div class="ctl" id="ctl-size" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="1.5" />
+            <path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" />
+          </svg>
+          <select id="size" aria-label="棋盘"></select>
+        </div>
+        <div class="ctl" id="ctl-goal" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+          </svg>
+          <select id="goal" aria-label="目标"></select>
+        </div>
+        <button id="rules" type="button" class="ghost icon-btn" title="玩法说明">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v12a1.5 1.5 0 0 0-1.5-1.5H4z" />
+            <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v12a1.5 1.5 0 0 1 1.5-1.5H20z" />
+          </svg>
+          规则
+        </button>
+      </div>
+
+      <div class="controls-row2 creative-actions">
+        <button id="new-game" type="button" class="ghost icon-btn" title="新游戏">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+            <path d="M20 4v4h-4" />
+          </svg>
+          重来
+        </button>
+        <button id="undo" type="button" class="ghost icon-btn" title="撤销" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8h11a5 5 0 0 1 0 10H8" />
+            <path d="M8 4 4 8l4 4" />
+          </svg>
+          撤回
+        </button>
+        <button id="lab-open" type="button" class="ghost icon-btn" title="生成实验室">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3" />
+            <path d="M7.5 15h9" />
+          </svg>
+          生成
+        </button>
+        <button id="mute" type="button" class="ghost icon-btn" aria-pressed="false" title="音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+            <path class="mute-wave" d="M16 9a4 4 0 0 1 0 6" />
+            <path class="mute-slash" d="M16 9.5l5 5M21 9.5l-5 5" />
+          </svg>
+          音量
+        </button>
+      </div>
+
+      <section class="creative-info" aria-live="polite">
+        <div class="creative-info-line">
+          <span id="rule-summary"></span>
+          <span id="step-summary"></span>
+        </div>
+        <div class="creative-info-line creative-info-secondary">
+          <div class="queue" id="queue" aria-label="后续数字">
+            <span class="queue-label">后续数字</span>
+            <span class="next" id="q0">2</span>
+            <span class="next small" id="q1">2</span>
+            <span class="next small" id="q2">2</span>
+          </div>
+          <div class="mini-stats">
+            <span>步数 <b id="moves">0</b></span>
+            <span>合并 <b id="merges">0</b></span>
+            <span>最大 <b id="max-tile">0</b></span>
+          </div>
+        </div>
+      </section>
+
+      <div class="limit-row" id="limit-row" hidden>
+        <label for="limit-steps">步数上限</label>
+        <select id="limit-steps">
+          <option value="8">8 步</option>
+          <option value="10">10 步</option>
+          <option value="14">14 步</option>
+          <option value="60">60 步</option>
+          <option value="80">80 步</option>
+          <option value="100">100 步</option>
+          <option value="120" selected>120 步</option>
+          <option value="160">160 步</option>
+        </select>
+      </div>
+
+      <section class="editor-panel" id="editor-panel" hidden>
+        <div class="editor-head">
+          <strong>关卡编辑器</strong>
+          <span id="editor-info">选择工具后点击棋盘布置。</span>
+        </div>
+        <div class="editor-row">
+          <label for="edit-tool">工具</label>
+          <select id="edit-tool">
+            <option value="2">放置 2</option>
+            <option value="4">放置 4</option>
+            <option value="8">放置 8</option>
+            <option value="16">放置 16</option>
+            <option value="wall">放置石块</option>
+            <option value="erase">橡皮擦</option>
+          </select>
+          <button id="edit-play" type="button" class="ghost">开始挑战</button>
+        </div>
+        <div class="editor-row">
+          <button id="gen-puzzle" type="button" class="ghost">生成谜题</button>
+          <label for="gen-diff">目标约</label>
+          <select id="gen-diff">
+            <option value="0">任意步</option>
+            <option value="3">3 步</option>
+            <option value="4">4 步</option>
+            <option value="5">5 步</option>
+            <option value="6">6 步</option>
+          </select>
+          <button id="find-path" type="button" class="ghost" title="只做 4×4 等值合并/石块棋盘的预算内校验">最短路线</button>
+        </div>
+        <div class="editor-row">
+          <button id="copy-code" type="button" class="ghost">关卡码</button>
+          <button id="import-code" type="button" class="ghost">导入关卡码</button>
+          <select id="level-list" aria-label="我的关卡">
+            <option value="">我的关卡 0/8</option>
+          </select>
+          <button id="save-level" type="button" class="ghost">收藏</button>
+          <button id="open-level" type="button" class="ghost">打开</button>
+          <button id="delete-level" type="button" class="ghost">删除</button>
+        </div>
+      </section>
+
+      <div class="board-row creative-board-row">
+        <div class="board-wrap" id="board" tabindex="0" aria-label="创造玩法棋盘">
+          <div class="grid" id="grid"></div>
+          <div class="tiles" id="tiles"></div>
+          <div class="overlay" id="overlay">
+            <h2 id="overlay-title">游戏结束</h2>
+            <p id="overlay-text"></p>
+            <div>
+              <button id="overlay-continue" type="button">继续挑战</button>
+              <button id="overlay-undo" type="button" class="ghost">撤回一步</button>
+              <button id="overlay-restart" type="button" class="ghost">再来一局</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer creative-footer">
+        <div class="notice hidden" id="notice"></div>
+        <p class="hint creative-hint">
+          <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或
+          <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动；触屏在棋盘上滑动。<br />
+          <kbd>R</kbd> 重开 · <kbd>U</kbd> 撤销 · <kbd>M</kbd> 静音
+        </p>
+        <p class="creative-footnote">创造端不含走棋 AI；最短路线只用于关卡校验，预算内未找到不等于无解。</p>
+      </div>
+    </div>
+
+    <div class="modal" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <div class="modal-panel">
+        <h2 id="rules-title">创造工坊规则</h2>
+        <div class="modal-body" id="rules-body"></div>
+        <button id="rules-close" type="button">知道了</button>
+      </div>
+    </div>
+
+    <div class="modal" id="lab-modal" role="dialog" aria-modal="true" aria-labelledby="lab-title">
+      <div class="modal-panel lab-panel">
+        <h2 id="lab-title">生成实验室</h2>
+        <div class="modal-body">
+          <p class="rule-note" id="lab-note">调整后续新块的数字权重。权重会自动归一化；至少保留一种数字。</p>
+          <div class="lab-presets" id="lab-presets"></div>
+          <div class="lab-weights" id="lab-weights"></div>
+          <div class="lab-row">
+            <label for="spawn-mode">生成方式</label>
+            <select id="spawn-mode">
+              <option value="weighted">独立随机</option>
+              <option value="bag">均衡牌库</option>
+            </select>
+            <label for="preview-count">预告</label>
+            <select id="preview-count">
+              <option value="1">下一块</option>
+              <option value="3">三块</option>
+            </select>
+          </div>
+          <p class="rule-note" id="bag-note"></p>
+        </div>
+        <button id="lab-close" type="button">完成</button>
+      </div>
+    </div>
+
+    <div class="modal" id="input-modal" role="dialog" aria-modal="true" aria-labelledby="input-title">
+      <div class="modal-panel">
+        <h2 id="input-title">输入</h2>
+        <div class="modal-body">
+          <p class="rule-note" id="input-help"></p>
+          <textarea id="input-value" rows="3" spellcheck="false"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button id="input-cancel" type="button" class="ghost">取消</button>
+          <button id="input-confirm" type="button">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/creative-main.js"></script>
+  </body>
+</html>

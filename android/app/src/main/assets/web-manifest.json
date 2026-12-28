@@ -8,14 +8,29 @@
       "bytes": 25124
     },
     {
+      "path": "creative.html",
+      "sha256": "5c69e87a62f63d14b924f7005f92317d702c935691ab13947e4f82440d752a2d",
+      "bytes": 11187
+    },
+    {
+      "path": "css/creative.css",
+      "sha256": "c57e37a19b390d7ae74d3c3113607b7e2e82b07c6a2ecd7070f8e353e561ff89",
+      "bytes": 8120
+    },
+    {
       "path": "css/style.css",
-      "sha256": "4ec2ef5f19dbf218c49b0f0f947fc10156821dafb029e0326ba32a7a346d99db",
-      "bytes": 39479
+      "sha256": "49d4168bed31288530460c175dbc2c5a8be88972c321d7a3f40cc9f84da27d60",
+      "bytes": 40634
     },
     {
       "path": "index.html",
-      "sha256": "3434a20968eb0297328386d54fe7b0314cb7c494b2392c8d295c69f2e62e9f02",
-      "bytes": 10564
+      "sha256": "56dfe25011688280f8e8927bcec3977f1d5503723fa33434e92273eaae2f95e8",
+      "bytes": 10862
+    },
+    {
+      "path": "js/capabilities.js",
+      "sha256": "b68c617339418d047aed34b16cf3ad6107a5f07b6b325d272cb7a444c60b91c8",
+      "bytes": 1897
     },
     {
       "path": "js/celebration.js",
@@ -28,14 +43,34 @@
       "bytes": 4605
     },
     {
+      "path": "js/creative-engine.js",
+      "sha256": "59058e297069516db436dd2bcb3f701ff9be51e5dc4972695f41add9c077cfaf",
+      "bytes": 40325
+    },
+    {
+      "path": "js/creative-main.js",
+      "sha256": "f4e134037b7bf679c0bd8f256a39d2ad42b58a285cc7a9b9364a8d8083fab3a6",
+      "bytes": 56169
+    },
+    {
+      "path": "js/creative-solver.js",
+      "sha256": "f49b10648435a0ec2d42eebe9fc26b157ad2a17d80676835ea53b12f67fef7f9",
+      "bytes": 6261
+    },
+    {
+      "path": "js/creative-storage.js",
+      "sha256": "59fd744dd830001ef27e000fffd5dc283d86f83a630972510fdb9fc4a31003df",
+      "bytes": 7865
+    },
+    {
       "path": "js/input.js",
       "sha256": "58a666027998d42462e13b8a0b7b5de4777804c32ddecd7137684ef38e88b835",
       "bytes": 10746
     },
     {
       "path": "js/main.js",
-      "sha256": "e5cc94cb3e8531bde4005d5534946d76d0572b2dc5152cf32ddd86eb7968d194",
-      "bytes": 45696
+      "sha256": "5f84170c886ac935711780f4e99fb961682798983d157e680272ce3c50418372",
+      "bytes": 46213
     },
     {
       "path": "js/persistence.js",

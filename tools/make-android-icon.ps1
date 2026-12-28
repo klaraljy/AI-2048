@@ -29,15 +29,20 @@
 # includes the board-colour margin baked in.
 #
 # Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-android-icon.ps1
+# Optional: -BoardBg '#52bdab' -OutDir android\app\src\noai\res
+
+param(
+  [string]$BoardBg = '#9b7b78',
+  [string]$OutDir = ''
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
-$res = Join-Path $root 'android\app\src\main\res'
+$res = if ($OutDir -ne '') { $OutDir } else { Join-Path $root 'android\app\src\main\res' }
 
 # In-game colours (must stay in sync with web/css/style.css :root)
-$BoardBg = '#9b7b78'     # --board-bg
 $TileBg = '#fe8b54'      # the "32" tile background
 $DigitColor = '#fefcf7'  # --text-light
 

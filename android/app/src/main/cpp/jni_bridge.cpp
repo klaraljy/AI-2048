@@ -8,7 +8,9 @@
 #include <string>
 #include <unordered_map>
 
+#if AI2048_ENABLE_AI
 #include "ai/tdl2048_bridge.h"
+#endif
 #include "protocol/protocol.h"
 #include "session/game_session.h"
 
@@ -40,7 +42,12 @@ jlong g_next_handle = 1;
 extern "C" JNIEXPORT jlong JNICALL Java_com_ai2048_workbench_NativeBridge_nativeCreate(
     JNIEnv* env, jclass /*clazz*/, jobject asset_manager, jstring weights_path) {
   try {
+#if AI2048_ENABLE_AI
     ai2048::ai::tdl_bridge::SetAndroidAssetManager(AAssetManager_fromJava(env, asset_manager));
+#else
+    (void)env;
+    (void)asset_manager;
+#endif
     auto session =
         std::make_shared<ai2048::session::GameSession>(JavaStringToCpp(env, weights_path));
     const std::lock_guard<std::mutex> lock(g_sessions_mutex);

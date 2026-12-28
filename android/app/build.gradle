@@ -33,6 +33,32 @@ android {
         }
     }
 
+    flavorDimensions 'edition'
+    productFlavors {
+        ai {
+            dimension 'edition'
+            applicationId 'com.ai2048.workbench'
+            buildConfigField 'boolean', 'AI_ENABLED', 'true'
+            buildConfigField 'String', 'EDITION', '"standard-ai"'
+            externalNativeBuild {
+                cmake {
+                    arguments '-DAI2048_ENABLE_AI=ON'
+                }
+            }
+        }
+        noai {
+            dimension 'edition'
+            applicationId 'com.ai2048.workbench.noai'
+            buildConfigField 'boolean', 'AI_ENABLED', 'false'
+            buildConfigField 'String', 'EDITION', '"creative-noai"'
+            externalNativeBuild {
+                cmake {
+                    arguments '-DAI2048_ENABLE_AI=OFF'
+                }
+            }
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false

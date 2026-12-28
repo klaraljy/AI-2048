@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
-#include "ai/adversarial_advisor.h"
 #include "ai/adversarial_spawner.h"
+#if AI2048_ENABLE_AI
+#include "ai/adversarial_advisor.h"
 #include "ai/hell_exact_advisor.h"
 #include "ai/policy_expectimax_advisor.h"
 #include "ai/tdl2048_advisor.h"
+#endif
 #include "core/game.h"
 #include "protocol/protocol.h"
 
@@ -26,6 +28,11 @@ namespace protocol = ai2048::protocol;
 
 namespace {
 
+constexpr std::uint64_t kDecimalBase = 10U;
+constexpr unsigned int kSeedEntropyShift = 32U;
+constexpr std::size_t kMaxRestoreMoves = 1000000U;
+
+#if AI2048_ENABLE_AI
 constexpr int kTdlDepthNormal = 2;
 constexpr int kTdlDepthStandard = 3;
 constexpr int kTdlDepthStrong = 4;
@@ -34,9 +41,6 @@ constexpr int kPolicyDepthStrong = 2;
 constexpr int kHardExpertDepth = 3;
 constexpr int kExactHellStandardDepth = 5;
 constexpr int kExactHellStrongDepth = 6;
-constexpr std::uint64_t kDecimalBase = 10U;
-constexpr unsigned int kSeedEntropyShift = 32U;
-constexpr std::size_t kMaxRestoreMoves = 1000000U;
 
 [[nodiscard]] int PolicyFallbackDepth(core::RulesetId ruleset, std::string_view strength) {
   int depth = (strength == "standard" || strength == "strong" || strength == "expert")
@@ -50,6 +54,7 @@ constexpr std::size_t kMaxRestoreMoves = 1000000U;
   }
   return depth;
 }
+#endif
 
 void SetError(std::string* error, const std::string& message) {
   if (error != nullptr) {
@@ -391,6 +396,7 @@ std::string GameSession::Move(const protocol::Request& request) {
   return protocol::OkResponse(request.id, result);
 }
 
+#if AI2048_ENABLE_AI
 AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
   std::string error;
   std::optional<core::Direction> direction;
@@ -487,5 +493,10 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
   result += "\"state_seq\":" + std::to_string(job.state_seq) + ",\"ai\":\"" + label + "\"}";
   return {true, result, ""};
 }
+#else
+AiReply ComputeAi(const AiJob& /*job*/, const std::string& /*weights_path*/) {
+  return {false, "move AI is disabled in this no-AI edition", "ai_unavailable"};
+}
+#endif
 
 }  // namespace ai2048::session

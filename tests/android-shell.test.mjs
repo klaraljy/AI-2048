@@ -2,7 +2,7 @@
 //   - 启动器图标必须使用旧版/桌面同款的 mipmap + adaptive icon，而不是占位矢量图
 //   - 系统栏样式必须在 setContentView 之后调用，避免 Android 11 的 DecorView NPE
 //   - Android Debug 的引擎目标必须带优化，避免 AI 在 -O0 下每步数百毫秒
-//   - Android 从 APK 资产加载压缩 TDL 权重，而不是静默退回弱 Policy
+//   - AI 大包从 APK 资产加载压缩 TDL 权重；无 AI 小包不构建/打包 AI，且能被能力检测区分
 //
 // 运行： node tests\android-shell.test.mjs
 
@@ -111,13 +111,15 @@ const nativeBridge = readFileSync(
   'utf8'
 );
 const jniBridge = readFileSync(join(ANDROID_MAIN, 'cpp', 'jni_bridge.cpp'), 'utf8');
+const gradle = readFileSync(join(ROOT, 'android', 'app', 'build.gradle'), 'utf8');
+const gameSession = readFileSync(join(ROOT, 'src', 'session', 'game_session.cpp'), 'utf8');
+const androidBuild = readFileSync(join(ROOT, 'scripts', 'android-build.ps1'), 'utf8');
 check(
   'Android 原生桥从 APK 资产加载打包的 TDL 权重',
-  nativeBridge.includes(
-    'nativeCreate(activity.getAssets(), "android-asset:weights/4x6patt-q8-b16.bin")'
-  ) &&
+  nativeBridge.includes('BuildConfig.AI_ENABLED ? "android-asset:weights/4x6patt-q8-b16.bin" : ""') &&
     jniBridge.includes('AAssetManager_fromJava') &&
-    jniBridge.includes('SetAndroidAssetManager')
+    jniBridge.includes('SetAndroidAssetManager') &&
+    jniBridge.includes('#if AI2048_ENABLE_AI')
 );
 check(
   'Android 构建链接 TDL bridge 并为其 Debug 构建加 -O2',
@@ -135,6 +137,49 @@ check(
     'inline expectimax(utils::options::option opt)'
   )
 );
+check(
+  'Android 原生层支持关闭 AI（会话 stub + 仅链接规则必需 spawner/evaluation）',
+  rootCmake.includes('option(AI2048_ENABLE_AI') &&
+    rootCmake.includes('target_compile_definitions(ai2048_session PRIVATE AI2048_ENABLE_AI=') &&
+    gameSession.includes('#if AI2048_ENABLE_AI') &&
+    gameSession.includes('"ai_unavailable"') &&
+    gameSession.includes('AdversarialSpawner')
+);
+check(
+  'Android 提供 ai/noai 两个可并存 flavor 并由原生构建真正开关 AI',
+  /flavorDimensions\s+'edition'/.test(gradle) &&
+    /ai\s*\{[\s\S]*?applicationId 'com\.ai2048\.workbench'[\s\S]*?AI_ENABLED', 'true'[\s\S]*?-DAI2048_ENABLE_AI=ON/.test(gradle) &&
+    /noai\s*\{[\s\S]*?applicationId 'com\.ai2048\.workbench\.noai'[\s\S]*?AI_ENABLED', 'false'[\s\S]*?-DAI2048_ENABLE_AI=OFF/.test(gradle) &&
+    nativeBridge.includes('getEdition()') &&
+    nativeBridge.includes('return BuildConfig.EDITION;')
+);
+check(
+  'Android TDL 权重只进入 ai flavor，noai 不打包',
+  androidBuild.includes("android\\app\\src\\ai\\assets\\weights\\4x6patt-q8-b16.bin") &&
+    !existsSync(join(ROOT, 'android', 'app', 'src', 'main', 'assets', 'weights', '4x6patt-q8-b16.bin')) &&
+    !existsSync(join(ROOT, 'android', 'app', 'src', 'noai', 'assets', 'weights', '4x6patt-q8-b16.bin')) &&
+    existsSync(join(ROOT, 'android', 'app', 'src', 'ai', 'assets', 'weights', '4x6patt-q8-b16.bin'))
+);
+check(
+  'noai 小包有独立应用名',
+  existsSync(join(ROOT, 'android', 'app', 'src', 'noai', 'res', 'values', 'strings.xml')) &&
+    readFileSync(join(ROOT, 'android', 'app', 'src', 'noai', 'res', 'values', 'strings.xml'), 'utf8').includes('AI-2048-2 玩法版')
+);
+check(
+  'noai 小包有独立青绿色图标资源',
+  existsSync(join(ROOT, 'android', 'app', 'src', 'noai', 'res', 'mipmap-xxxhdpi', 'ic_launcher.png')) &&
+    readFileSync(join(ROOT, 'android', 'app', 'src', 'noai', 'res', 'values', 'colors.xml'), 'utf8').includes('#52bdab')
+);
+const noaiManifest = readFileSync(join(ROOT, 'android', 'app', 'src', 'noai', 'AndroidManifest.xml'), 'utf8');
+check(
+  'noai 小包移除 AI 后台服务与通知/唤醒权限',
+  noaiManifest.includes('android.permission.POST_NOTIFICATIONS') &&
+    noaiManifest.includes('android.permission.FOREGROUND_SERVICE') &&
+    noaiManifest.includes('android.permission.WAKE_LOCK') &&
+    noaiManifest.includes('android:name=".AutoRunService"') &&
+    noaiManifest.includes('tools:node="remove"')
+);
+check('Android 清单仍无 INTERNET 权限', !manifest.includes('android.permission.INTERNET'));
 
 // 5. 自动演示的前台服务/息屏保护静态回归。
 const mainActivity = readFileSync(

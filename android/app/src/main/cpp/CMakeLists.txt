@@ -16,3 +16,4 @@ target_link_libraries(
     PRIVATE ai2048_session ai2048_protocol ai2048_ai ai2048_core
 )
 target_compile_options(ai2048_jni PRIVATE -O2)
+target_compile_definitions(ai2048_jni PRIVATE AI2048_ENABLE_AI=$<BOOL:${AI2048_ENABLE_AI}>)
