@@ -57,18 +57,19 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 
 所有模式（含 hell）都有撤销按钮。AI 永不调用 undo；新 AI 的通道为：
 
-- 标准：有 TDL 权重时 TDL2048+ 4x6patt expectimax（入门/中等/最强 = 2/3/4 层）；
-  缺权重（含 Android）时回退第一方 PolicyExpectimax（入门 1 层，中等/最强 2 层），
-  不再报 `ai_unavailable`
+- 标准：TDL2048+ 4x6patt expectimax（入门/中等/最强 = 2/3/4 层）；桌面加载完整
+  `4x6patt.w`，Android 从 APK 资产加载 8-bit 分块量化权重；只有加载失败或桌面未传
+  `--weights` 时才回退第一方 PolicyExpectimax（入门 1 层，中等/最强 2 层）
 - easy：有 `4x6patt.w` 时 TDL 1p/2p；hard：有 `4x6patt.w` 时 TDL 1p/2p/3p（最强
-  档 3p）；没有权重时回退第一方 PolicyExpectimax（真实 ruleset chance，depth1/2，
-  hard 最强可到 3）
+  档 3p）；Android 也使用压缩 TDL 权重；权重加载失败时回退第一方 PolicyExpectimax
+  （真实 ruleset chance，depth1/2，hard 最强可到 3）
 - hell：入门/普通用 AdversarialAdvisor depth1；中等/强/最强用 HellExactAdvisor
   对真实确定性 AdversarialSpawner 深搜（5/6 层）。生成规则与标准/公开成绩口径不变，
   详见 `docs/AI_TUNING.md`
 
 引擎未连接、JNI/WebSocket 请求失败或 AI 返回错误时显示旧 `#notice` 错误条，不退回
-JS 规则/AI；缺权重时标准/简单/困难自动回退 PolicyExpectimax（不是错误）。AI 计算
+JS 规则/AI；Android 权重在首次 AI 请求时懒加载（模拟器约 0.8–1.1 秒）；只有加载失败
+或桌面未传权重时标准/简单/困难才自动回退 PolicyExpectimax（不是错误）。AI 计算
 在 host/原生后台线程中进行，旧 UI 的思考状态不会阻塞浏览器事件；搜索期间旧按钮
 状态由 `aiThinking`/`actionPending` 保护。
 

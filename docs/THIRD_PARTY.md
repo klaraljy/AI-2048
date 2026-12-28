@@ -21,9 +21,10 @@ related: ADR-001-technology-stack.md, REQUIREMENTS.md, IMPLEMENTATION_PLAN.md
 | 源码归档 | `https://github.com/moporgic/TDL2048/archive/a99f620aec0d30a75943a4c9646743f1f53b0197.zip` |
 | 归档 SHA256 | `4FCCDDFF7D627D176A4A3BDE55AA4C7D4808D87C4F7458D0C75A79CFCAC0911E` |
 | 许可 | MIT，原文在 `third_party/tdl2048/LICENSE.md` |
-| 项目内目录 | `third_party/tdl2048/`（上游文件未修改；不含 `.git`） |
-| 集成方式 | `src/ai/tdl2048_upstream_bridge.cpp` 在独立 TU 中 `#include` 上游 `2048.cpp` 并将 `main` 宏改名；上游源码保持原样 |
-| 编译定义 | `COMMIT_ID=a99f620`；上游文件该 TU 的 warning 已隔离（`-w`），桥接层由第一方 API/测试验证 |
+| 项目内目录 | `third_party/tdl2048/`（不含 `.git`）；保留 MIT LICENSE.md |
+| 集成方式 | `src/ai/tdl2048_upstream_bridge.cpp` 在独立 TU 中 `#include` 上游 `2048.cpp` 并将 `main` 宏改名；桥接层由第一方 API/测试验证 |
+| 本地补丁 | **仅一处 Android/Clang 兼容补丁**：`2048.cpp` 的 `expectimax` 构造函数移除 `constexpr`（Android libc++ + Clang 严格要求 literal 类型）；其余逻辑保持上游 `a99f620` |
+| 编译定义 | `COMMIT_ID=a99f620`；上游文件该 TU 的 warning 已隔离（`-w`）；Android 另加 `NOSHM`、`PREFER_GENERAL_INSTRUCTIONS` 和 `-Wno-invalid-specialization` |
 
 ### 权重 `4x6patt.w`
 
@@ -36,6 +37,18 @@ related: ADR-001-technology-stack.md, REQUIREMENTS.md, IMPLEMENTATION_PLAN.md
 | 校验 | 与 HF API `tree/main` 返回的 LFS `oid` 完全一致（2026-12-26） |
 | 缓存位置 | `E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w`（不入 Git） |
 | 备注 | 官方 README 的 `.xz` 下载地址 HEAD 为 164,834,696 bytes；本次因速度改从官方模型卡镜像取未压缩 `.w` 并标 hash。早期研究报告的“约 256MiB”估值应以此实测大小修正。 |
+
+### Android 打包的量化权重
+
+| 项 | 值 |
+|---|---|
+| 来源 | 上述 `4x6patt.w` 的四个 2^24 值表（不包含 coherence 训练累加器） |
+| 生成工具 | `tools/quantize-tdl-weights.py`（离线、需 numpy；block=16，float32 → int8 + 每块 float32 scale） |
+| 打包资产 | `AI2048Q2` 格式，**83,886,172 bytes**；SHA256 `188c53b621070a4a405870d6f9540d7374482605498b21e6c9ffcf5a8ea20cce` |
+| 资产位置 | 缓存 `E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt-q8-b16.bin`；构建时复制到 `android/app/src/main/assets/weights/`（gitignored） |
+| 运行期 | APK 内 deflate 60,655,722 B；首次 AI 请求时流式读取并反量化为 4 张 float32 表，约 268 MB 常驻内存 |
+| 质量 | 桌面 100 局（seeds-v1-100）：标准 2p 均分 380,151（原 393,240.56）、简单 2p 均分 411,120（原 449,015）、困难 3p 均分 189,152（原 194,382.08）；Android standard 2p seed 12345 整局 333,968 与桌面同资产一致 |
+| 许可 | 原权重 MIT；量化文件为衍生物，许可说明随原权重保留 |
 
 **许可约束**：TDL2048+ 源码及权重均为 MIT；按 `third_party/tdl2048/LICENSE.md` 保留版权/许可声明。不得把 GPL（EGTB/macroxue）或反射/无许可证代码引入版本化源码。
 

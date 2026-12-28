@@ -43,10 +43,10 @@
 
 - **核心与规则**：`src/core` 是唯一的 4×4 移动、合并、计分、随机生成和 hell 对抗生成
   实现；Windows host、CLI、基准、协议和 Android JNI 共用同一套 C++ 代码。
-- **AI**：标准档有 TDL 权重时使用 TDL2048+（权重不随仓库分发）；easy/hard 有 TDL
-  权重时按档位复用 TDL 搜索。没有权重（包括 Android APK）时，标准/easy/hard 都回退
-  第一方 PolicyExpectimax（三个难度均为 1/2 层；桌面有 TDL 权重时 hard 最强仍是
-  TDL 3 层），功能可用但棋力弱于 TDL；hell 使用第一方 AdversarialAdvisor /
+- **AI**：标准档使用 TDL2048+（桌面加载完整权重；Android APK 加载 8-bit 分块量化后的
+  4x6patt 权重）；easy/hard 有 TDL 权重时按档位复用 TDL 搜索。只有权重加载失败（或
+  桌面未传权重）时，标准/easy/hard 才回退第一方 PolicyExpectimax（标准/简单 1/2 层，
+  困难最强 3 层），功能可用但棋力弱于 TDL；hell 使用第一方 AdversarialAdvisor /
   HellExactAdvisor，对真实确定性
   `AdversarialSpawner` 深搜。AI 调优结果、失败候选和当前路由见
   [docs/AI_TUNING.md](docs/AI_TUNING.md)。
@@ -58,9 +58,10 @@
 - **网页端**：保留用户原版 UI 的桃色背景、字体、方块动画、烟花和音效；`web/js/` 是
   零依赖 ES Modules，只通过 host/协议读取 C++ 状态与动画轨迹，没有 JS 规则回退。
 - **Android**：系统 Activity + 本地资产 WebView + JNI，无 INTERNET 权限；共用
-  `GameSession`。启动器图标与桌面/旧版使用同一套橙底“2048”设计；TDL 权重不进入
-  APK，标准难度改走第一方 PolicyExpectimax 回退。Android Debug 也会用 `-O2` 编译
-  第一方引擎（此前核心/AI 是 `-O0`，困难+最强在 Android 14 模拟器上每步约 0.3–0.9 秒）。
+  `GameSession`。启动器图标与桌面/旧版使用同一套橙底“2048”设计；APK 打包
+  83.9 MB 的 8-bit 分块量化 TDL 资产（压缩后 APK 约 69 MB），标准/简单/困难都走
+  TDL；首次 AI 请求时加载（模拟器约 0.8–1.1 秒），内存约 268 MB。只有权重资产加载
+  失败才回退 Policy。Android Debug 也会用 `-O2` 编译第一方引擎和 TDL bridge。
 - **工程门禁**：`scripts/kit-check.ps1 -Config both` 同时检查 C++ 格式/静态分析/构建/
   CTest，以及前端 JS 语法、Node 单测、语法负例和 Android Web 资产同步。
 
@@ -69,6 +70,10 @@
 - 当前本地 KIT：Debug/Release 各 **59/59 CTest**，68 个首方 C++ 文件通过
   clang-format/clang-tidy，4 个 C++/CTest 负例、8 个浏览器 JS 语法、1 个 JS 语法负例、
   4 个前端 Node 测试文件通过；Android Web 资产 12 个文件同步一致。
+- Android TDL 量化权重：83,886,172 B 的 int8 block16 资产；标准/简单/困难 100 局均分
+  分别 **380,151 / 411,120 / 189,152**（桌面原权重 393k / 449k / 194k）。Android
+  standard 2-ply seed 12345 整局 **333,968**，与桌面同打包资产逐局一致；APK
+  **69,228,515 B / SHA256 `9e832e17…e118`**，权重压缩在 APK 内约 60.7 MB。
 - 桌面/Android 交互由真实 Chrome 鼠标/键盘事件、真实 Android 模拟器 `adb input tap`
   和 WebView DevTools 验证；完整日志、测试截图与 APK 备份在项目缓存目录
   `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence`（不入 Git）。README 的界面预览图在
@@ -78,8 +83,10 @@
 - **未完成/边界**：S4 实现进行中，S5 候选证据尚未批准；Android 已在 API 24/28/30/34/35
   x86_64 模拟器做启动/兼容回归（API 34/35 为完整 UI 交互验证），但还没有在用户真机上
   完成最终复测；系统 WebView 过旧时布局仍不完整，建议保持 Android System WebView 更新。
-  Android 上没有 TDL 权重，标准难度回退后棋力弱于桌面 TDL；标准 1000 局 400k 的
-  SHOULD 未达到，hard 25 万目标未达。不要把未运行过的检查写成通过。
+  Android 的 TDL 使用量化权重，分数接近桌面但非逐局完全相等（100 局均分标准约
+  380k、简单约 411k、困难约 189k）；APK 约 69 MB、内存约 268 MB，标准难度“最强”
+  映射 TDL 4 层，在模拟器上首步约 0.25–0.30 秒，会慢于 2/3 层。标准 1000 局 400k 的
+  SHOULD 仍未达成，hard 25 万目标未达。不要把未运行过的检查写成通过。
 
 ## 目录
 

@@ -151,11 +151,11 @@ TDL depth1（20 局）也强：hard 74,308、easy 351,628；所以 UI 的入门/
 
 **必须如实标注的取舍**：TDL 的 chance 模型是上游标准的 0.9/0.1 均匀分布，**不等于**
 easy-v1 的 5% 出 4 或 hard-v1 的 H2 位置权重。这是用户指示下的跨分布复用/不同算法
-组合，不是“使用真实 hard chance 的 PolicyExpectimax”。桌面 `GameSession` 在
-hard/easy 且权重存在时优先 TDL（`tdl2048+1p/2p`），权重缺失（含当前 Android）回退
-第一方强 PolicyExpectimax（`policy-expectimax-1/2`，严格枚举真实生成权重）。
-标准模式有 TDL 权重时维持 TDL 2/3/4p；无权重（Android APK 或未传 `--weights` 的 host）
-回退 Policy depth1/2，不再把标准难度变成 `ai_unavailable`。
+组合，不是“使用真实 hard chance 的 PolicyExpectimax”。`GameSession` 在 hard/easy
+且权重存在时优先 TDL（`tdl2048+1p/2p`）；Android 使用打包量化权重，同样走 TDL。
+只有权重加载失败（或桌面未传 `--weights`）才回退第一方强 PolicyExpectimax
+（`policy-expectimax-1/2/3`，严格枚举真实生成权重）。标准模式有 TDL 权重时维持
+TDL 2/3/4p；Android 量化权重或桌面完整权重均可用，失败时才回退 Policy depth1/2。
 
 **hard 深度 3**：hard TDL 3-ply 全部 100 局（clean commit 141a17f）均分 **194,382.08**（中位 170,906、p10
 75,688.4、p90 324,953.6、max 16384；2048/4096/8192/16384 到达率
@@ -281,13 +281,13 @@ p95 42.4ms；5 局 430.2s，峰值 72.96 MiB。低分簇继续明显提升。
 - depth3：hard/easy 少量 seed 有小幅/中等提升但代价高，hell 反而退步；不默认启用。
 - merge 1100/1000、snake 35 等单点扫描：hard 或 hell 至少一侧回退，未采用。
 
-## 当前生产路由（桌面）
+## 当前生产路由（桌面 / Android）
 
 | 难度 | UI 强度 -> 引擎 | 权重备注 |
 |---|---|---|
-| normal（标准） | 有 TDL 权重：TDL 2/3/4p；缺权重：回退 Policy depth1/2 | 桌面带 `4x6patt.w` 用 TDL；Android/无权重用第一方 Policy，功能可用但棋力弱于 TDL |
-| easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；回退 Policy depth1/2 | 有 `4x6patt.w` 用 TDL；缺权重用强第一方 Policy（真实 chance） |
-| hard | TDL 1p / 2p（入门/普通/中等/强）/ TDL 3p（最强）；无权重回退 Policy depth1/2 | 同上；有 TDL 权重时最强档才用 3p，p95 约 0.89ms；无权重回退不再使用 3 层 |
+| normal（标准） | TDL 2/3/4p；桌面完整权重/Android 量化权重；加载失败回退 Policy depth1/2 | TDL 为主线；Android 用压缩权重，失败才用 Policy |
+| easy | TDL 1p（入门/普通）/ TDL 2p（中等/强/最强）；加载失败回退 Policy depth1/2 | 桌面完整权重/Android 量化权重；加载失败回退第一方 Policy（真实 chance） |
+| hard | TDL 1p/2p/3p；桌面完整权重/Android 量化权重；加载失败回退 Policy depth1/2/3 | 有 TDL 时最强档用 3p；加载失败时最强回退 3 层（用户反馈分数优先，已恢复） |
 | hell | Adversarial depth1（入门/普通）；HellExactAdvisor 真实生成器深搜 depth5（中等）/ depth6（强/最强） | 不需权重；生成规则不变；强评估 + 得分项；入门/普通保留 minimax 安全回退 |
 
 本文件记录的是本轮调优，**不自行批准 S5**；最终 100 局报告、KIT 日志与用户试玩确认
@@ -308,18 +308,44 @@ p95 42.4ms；5 局 430.2s，峰值 72.96 MiB。低分簇继续明显提升。
 - **最高分显示不会每局变化**：它由 `localStorage` 的 `ai2048.best.v2.<difficulty>`
   持久化，只有当前局严格超过时才写入；新局分数从 0 开始，历史最高保留。因此
   155,640 会一直显示到出现更高分（例如 155,644 的少数 seed）。这与种子随机不矛盾。
-- **Android 慢的两层根因是构建与回退深度，不是手机 CPU**：Debug APK 此前只有
-  JNI 包装层 `-O2`，核心/AI/session 在 `-O0`；且无权重 hard+expert 回退
-  Policy d3。编译修复后先降到 113.1/45.5 ms；再把无权重回退统一限制为 d2 后，
-  同机同 seed 的 hard+expert 首步 933.6→**5.9 ms**、中局 326.9→**4.9 ms**；
-  hell+expert 60.4→**20.1 ms**、57.8→**18.6 ms**。均为 API 34 x86_64 模拟器、
-  WebView DevTools 计时。标准难度无权重回退也实测可用（standard 强度约 4–6 ms/步）。
-  最终 APK 见
-  `docs/ANDROID.md`；计时日志 `evidence/android-ai-bench-*-before-opt.log`、
-  `evidence/android-ai-bench-*-final2.log`。API34 软件渲染模拟器上“测试档”自动演示
-  仍约 3.2 步/秒（AI 回调均为 `policy-expectimax-2`）；同一前端在桌面 Chrome 约
-  99 步/秒，模拟器隐藏 tile 层后约 7.85 步/秒，剩余耗时来自 WebView/软件渲染，
-  不是 AI；真机未验证。
+- **Android 引擎优化历史与回退修正**：Debug APK 曾只有 JNI 包装层 `-O2`，核心/AI/
+  session 在 `-O0`；修复后第一方引擎和 TDL bridge 均为 Debug `-O2`。为了提速曾把
+  hard+expert 无权重回退从 Policy 3 层降到 2 层；用户反馈分数下降后已恢复 3 层
+  （标准/简单回退仍为 1/2 层）。现在 Android 标准/简单/困难直接走 TDL，Policy 回退
+  只在权重加载失败时使用。历史 API 34 同 seed 计时保留：`-O0` hard+expert d3
+  933.6/326.9 ms；`-O2` d3 113.1/45.5 ms；临时 d2 试验 5.9/4.9 ms（已撤销）；
+  `-O2` hell+expert 20.1/18.6 ms。日志
+  `evidence/android-ai-bench-*-before-opt.log`、`*-final2.log`。软件渲染模拟器上旧
+  Policy 回退自动演示约 3.2 步/秒（AI 回调为 `policy-expectimax-2`），桌面同前端约
+  99 步/秒；该剩余耗时来自 WebView 绘制而非 AI，真机未验证。
 - **桌面路由回归**：带 `4x6patt.w` 的 host 对 normal 三档仍返回
   `tdl2048+2p/3p/4p`（`evidence/desktop-weighted-standard-route.log`）；不传权重时返回
   `policy-expectimax-1/2/2`（`evidence/desktop-noweights-standard-fallback.log`）。
+
+## Android 压缩 TDL 权重接入（2026-12-28，用户批准打包）
+
+- **资产**：把 805,306,497 B 的原始 `4x6patt.w` 的 4 个值表按每 16 个 float32 一块
+  量化为 int8，生成 83,886,172 B 的 `AI2048Q2` 资产（SHA256
+  `188c53b621070a4a405870d6f9540d7374482605498b21e6c9ffcf5a8ea20cce`）；离线生成脚本
+  `tools/quantize-tdl-weights.py`。APK 内该资产 deflate 后 60,655,722 B。
+- **100 局基准（桌面 CLI 直接加载打包资产，与原权重同种子集对比）**：
+  - 标准 2-ply：均分 **380,151**（原权重 393,240.56），中位 377,866，max_tile 32768。
+  - 简单 2-ply：均分 **411,120**（原权重 449,015），中位 388,292，max_tile 32768。
+  - 困难 3-ply：均分 **189,152**（原权重 194,382.08），中位 171,456，max_tile 16384。
+  - 说明：这是同一 TDL 算法在量化权重上的分数，Android 与桌面同权重逐局一致；
+    标准/简单/困难都达到或接近桌面量级，量化带来的均分损失约 2–8%（不同模式/种子）。
+- **Android 14 API34 x86_64 实测**：TDL 路由标签 normal=2p/3p/4p，easy=1p/2p/2p，
+  hard=1p/2p/3p；首次权重懒加载约 0.8–1.1 秒。标准 2-ply 全盘 seed 12345 通过
+  Android WebView + JNI 得到 **333,968**，与桌面加载同一打包资产的 **333,968** 一致；
+  labels 只有 `tdl2048+2p`。标准 3-ply 首步约 7 ms，4-ply 首步约 0.25–0.30 秒
+  （初盘 14 空格，之后约 20–31 ms）；easy/hard 1–3-ply 首步约 3–8 ms（低于 4.5 ms
+  的 JNI/WebView 往返下限噪声）。日志
+  `evidence/tdl-packed-q8b16-*-100.json`、`android-tdl-normal-bench-opt.log`、
+  `android-tdl-route-labels.log`、`android-tdl-final-fullgame-seed12345.log`
+  （最终 APK 复跑，333,968）。
+- **实现要点**：Android 从 APK 资产流式读取 `AI2048Q2`，按 block scale 反量化为
+  float32 值表，复用同一套 TDL expectimax；首次 AI 请求在原生工作线程加载，约
+  268 MB 常驻内存。Android 构建需 `-TdlWeights <packed.bin>`；权重资产不入 Git。
+  TDL bridge 在 Android Debug 下加 `-O2`，并启用 `NOSHM` /
+  `PREFER_GENERAL_INSTRUCTIONS`；上游仅有一处 `constexpr` 构造改为非 constexpr
+  以兼容 Android libc++/Clang（MIT，见 `docs/THIRD_PARTY.md`）。

@@ -23,11 +23,18 @@
 - `web/js/transport.js` 自动探测 `window.AI2048Native`，存在时用
   `NativeHostTransport`；请求/响应 JSON 与桌面 WebSocket 完全相同。无原生桥时走
   同源 WebSocket；失败显示错误、不做 JS 规则回退。
-- TDL2048+ 权重 `4x6patt.w` **未打进 APK**（805 MB，且上游共享内存实现不适合
-  Android libc++）。无权重时标准/简单/困难统一回退第一方 PolicyExpectimax（三个
-  难度均为 1/2 层），功能可用但棋力弱于桌面 TDL2048+，不再报
-  `ai_unavailable`；hell 使用第一方 AdversarialAdvisor / HellExactAdvisor
-  （真实确定性生成器），离线可用。Android TDL 适配仍是 M7 未完成项。
+- TDL2048+ 权重不以 805 MB 训练文件形式进 APK，而是使用用户批准的 **8-bit 分块量化
+  权重资产**（4 个 4x6patt 值表，block=16，raw 83,886,172 B，SHA256
+  `188c53b621070a4a405870d6f9540d7374482605498b21e6c9ffcf5a8ea20cce`）。它在首次
+  标准/简单/困难 AI 请求时通过 `AAssetManager` 从 APK 懒加载，反量化为 float32
+  值表后复用同一套 TDL2048+ expectimax；只有资产加载失败才回退 PolicyExpectimax。
+  hell 使用第一方 AdversarialAdvisor / HellExactAdvisor（真实确定性生成器），
+  离线可用。APK 约 69 MB，运行期权重约 268 MB；首次加载约 0.8–1.1 秒（模拟器）。
+- `NativeBridge` 构造时把 `Activity.getAssets()` 交给 JNI（`nativeCreate` 新签名），
+  `Tdl2048Advisor` 在 Android 上调用 `LoadAndroidAssetWeights`；`GameSession` 的
+  weight 标记为非空 `android-asset:weights/4x6patt-q8-b16.bin`，所以标准/简单/困难
+  走 TDL 路由。权重不是静默跳过。资产由 `scripts/android-build.ps1 -TdlWeights`
+  复制到 `android/app/src/main/assets/weights/`，该目录在 `.gitignore` 中。
 - **Android Debug 原生优化**：Gradle 的 Debug 变体默认只传 `-g` 而不传优化选项；
   以前只有 `jni_bridge.cpp` 单独带 `-O2`，核心/AI/会话仍是 `-O0`。根
   `CMakeLists.txt` 现在为 `ANDROID` + `CONFIG:Debug` 的公共接口目标
@@ -58,7 +65,8 @@
 
 ```powershell
 & '.\scripts\sync-web-assets.ps1'          # 仅复制 web/，写清单
-& '.\scripts\android-build.ps1'            # 默认 offline debug；-Online 可联网解析
+& '.\scripts\android-build.ps1' -TdlWeights '.\4x6patt-q8-b16.bin'  # 打包压缩 TDL 权重
+# 默认 offline debug；-Online 可联网解析。不传 -TdlWeights 仍可构建，但会回退 Policy。
 # 产物：android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
@@ -67,6 +75,9 @@ targetSdk 35、三个 ABI（arm64-v8a / armeabi-v7a / x86_64）；`aapt2` 用 SD
 build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以同一仓库
 根 `CMakeLists.txt` 为子目录，设置 `AI2048_BUILD_DESKTOP_TOOLS=OFF`、`BUILD_TESTING=OFF`，
 构建 `ai2048_jni` 与其链接的第一方引擎库；Android Debug 的第一方引擎带 `-O2`。
+离线生成量化权重：`python tools/quantize-tdl-weights.py <4x6patt.w> <packed.bin>`；
+构建时复制到 `android/app/src/main/assets/weights/4x6patt-q8-b16.bin`（gitignored）。
+该目录不存在/缺权重时构建只产生回退版 APK，需明确知道分数会下降。
 
 资源同步：`scripts/sync-web-assets.ps1` 递归复制 `web/` 下全部文件到
 `android/app/src/main/assets/web/`，删除生成目录里的旧文件，并写
@@ -148,7 +159,11 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   application-icon 已为 `res/mipmap-anydpi-v26/ic_launcher.xml`，三个 ABI 和
   INTERNET 权限状态不变；`zipalign -c -P 16 -v 4` 通过（原生库 16 KB 对齐）。
 
-### Android AI 回退与 Debug 引擎优化（2026-12-28，最终构建）
+### Android AI 回退与 Debug 引擎优化（2026-12-28，第一阶段）
+
+> 注：本节是第一阶段记录。随后用户反馈分数下降，已把 hard 最强无权重回退恢复为
+> Policy d3，并在最终版本中把 Android 标准/简单/困难改为打包 TDL 量化权重；最终
+> 结果见下一节。下表中的“临时 d2”数字仅保留历史对照，不是当前路由。
 
 - **标准难度不可用的根因**：`GameSession::ComputeAi` 对 `std-v1` 只尝试
   `Tdl2048Advisor::Create`，创建失败一律返回 `ai_unavailable`；Android 的
@@ -169,7 +184,7 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   DevTools 原生协议计时；修复前日志 `android-ai-bench-*-before-opt.log`，最终
   `android-ai-bench-*-final2.log`）：
 
-  | 对局/强度 | 位置 | 修复前 | 最终 APK |
+  | 对局/强度 | 位置 | 修复前 | 第一阶段 APK |
   |---|---|---:|---:|
   | hard + 最强（修复前 Policy d3 → 最终回退 d2） | score 0，14 空格 | 933.6 ms | **5.9 ms** |
   | hard + 最强（修复前 Policy d3 → 最终回退 d2） | score 2004，7 空格 | 326.9 ms | **4.9 ms** |
@@ -191,12 +206,52 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   WebView/软件渲染，不是 AI 搜索或 JS 规则；真机未验证。日志
   `android-final-hard-expert-auto-test2.log`、`desktop-final-hard-expert-auto-test.log`、
   `android-final-auto-render-hidden.log`。
-- **最终构建**：`sync-web-assets.ps1` 同步 12 个资产后，`android-build.ps1`
+- **第一阶段构建**：`sync-web-assets.ps1` 同步 12 个资产后，`android-build.ps1`
   **BUILD SUCCESSFUL**（offline，44s）。APK
   `android/app/build/outputs/apk/debug/app-debug.apk`，**1,856,315 B**，SHA-256
   `f9d6df99808d8937f3b55bcd140bc5ac53f0db4a2ed990142a9eac0efd6ee467`；备份
   `evidence/AI-2048-2-android-ai-fix-debug.apk`。`apksigner verify`：**Verifies**，
   v2 debug 签名；3 ABI、无 INTERNET、12 个 web 资产同步、16 KB 对齐通过。
+
+### Android 压缩 TDL 权重打包（2026-12-28，最终）
+
+- **用户批准**：标准/简单/困难需要达到桌面级分数；把 TDL 权重打包进 APK（约 69 MB），
+  而不是继续使用弱 Policy 回退。**hard 最强无权重回退恢复为 Policy d3**（撤销临时
+  d2 降级）；标准/简单回退仍为 1/2 层。
+- **权重资产**：`tools/quantize-tdl-weights.py` 把 805,306,497 B 原始
+  `4x6patt.w` 的 4 个值表按 block=16 量化为 int8，得到 83,886,172 B 的
+  `AI2048Q2` 打包资产，SHA256
+  `188c53b621070a4a405870d6f9540d7374482605498b21e6c9ffcf5a8ea20cce`。APK 内该资产
+  压缩后 60,655,722 B；`scripts/android-build.ps1 -TdlWeights` 把它复制到
+  `android/app/src/main/assets/weights/4x6patt-q8-b16.bin`（gitignored）。
+- **加载与编译**：JNI 接收 `AssetManager`；`LoadAndroidAssetWeights` 流式读取资产，
+  按 block scale 反量化为 float32 值表并构造 4x6patt 特征。首次 AI 请求在原生工作
+  线程懒加载（API34 模拟器约 0.8–1.1 秒）；常驻权重约 268 MB。Android 下
+  `ai2048_tdl2048_bridge` 也构建并链接，Debug 加 `-O2`；编译定义
+  `NOSHM`/`PREFER_GENERAL_INSTRUCTIONS`，并放宽 libc++ 的 `-Wno-invalid-specialization`。
+  上游仅一处 `constexpr` 构造改为非 constexpr 以通过 Android Clang（MIT 原文件，
+  详见 `docs/THIRD_PARTY.md`）。
+- **量化权重 100 局基准（桌面 CLI 直接加载打包资产，seeds-v1-100）**：
+  - 标准 2-ply：均分 **380,151**（原 805MB 权重 393,240.56），中位 377,866；
+  - 简单 2-ply：均分 **411,120**（原权重 449,015），中位 388,292；
+  - 困难 3-ply：均分 **189,152**（原权重 194,382.08），中位 171,456；
+  - 这些已覆盖用户要求的“标准 30 多万、简单 40 多万”；困难仍是 TDL 3p 量级
+    （250k 目标历史上就未达成）。
+- **Android 14 API34 实测**：路由标签 normal=2p/3p/4p、easy=1p/2p/2p、
+  hard=1p/2p/3p；首次 TDL 请求含加载约 0.8–1.1 秒，之后 1–3p 约 3–8 ms/步。
+  standard 2-ply 全程 seed 12345 通过 App/JNI 得到 **333,968**，与桌面加载同一打包
+  资产的 **333,968** 完全一致；标签仅 `tdl2048+2p`。standard 3-ply 首步约 7 ms，
+  4-ply 首步约 0.25–0.30 秒（初盘 14 空格；之后约 20–31 ms）。日志
+  `evidence/android-tdl-route-labels.log`、
+  `evidence/android-tdl-final-fullgame-seed12345.log`（最终 APK 复跑，333,968）、
+  `evidence/android-tdl-normal-bench-opt.log`、`evidence/tdl-packed-q8b16-*-100.json`。
+- **最终构建**：`sync-web-assets.ps1` 同步 12 个 Web 资产后，
+  `android-build.ps1 -TdlWeights <packed.bin>` **BUILD SUCCESSFUL**（offline debug）。
+  APK `android/app/build/outputs/apk/debug/app-debug.apk`，**69,228,515 B**，SHA-256
+  `9e832e17047bde8efe078bf5150e55eac08d39aa66201d33eb128bea5c61e118`；备份
+  `evidence/AI-2048-2-android-tdl-bundle-debug.apk`。`apksigner verify`：**Verifies**，
+  v2 debug 签名；3 ABI、无 INTERNET、12 个 Web 资产同步；APK 内
+  `assets/weights/4x6patt-q8-b16.bin` 为 deflate 压缩条目（60,655,722 B）。
 
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
@@ -312,14 +367,18 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   模拟器复现并修复，仍需用户在真机覆盖安装确认最终 APK。arm64-v8a/armeabi-v7a
   已编译进 APK 但未实机运行；没有做 Android 真机与 Windows 的同种子逐局对拍。
 - AC-007 的设备运行期已补到：安装/启动/离线资产/真实触摸/原生 AI/edge-to-edge；
-  **Android vs Windows 同种子逐局对拍仍未运行**（TEST-010），真机差异也未验证。
+  已做 standard 2-ply seed 12345 的 Android App 打包权重 vs 桌面同打包资产逐局对拍
+  （**333,968 = 333,968**）；其他 ruleset/强度/种子的系统对拍仍未大规模运行，真机
+  差异也未验证。
 - Android 模拟器启动矩阵：API 24、28、30、34、35；完整 UI/交互验证在 API 34（WebView
   113）和 API 35（WebView 124）。API 24/28/30 的旧系统 WebView 页面无法完整排版，
   真机上应使用较新的 Android System WebView；这不影响已修复的 API 30 启动崩溃。
 - 无窗口 `-no-audio` 模拟器无法验证实际可听声音；静音状态与音频节点调度已验证，
   仍建议在真机上用耳朵确认音量/鼓声输出。
-- TDL2048+ 在 Android 上仍不可用（805 MB 权重/上游共享内存实现不在 APK 内）；
-  标准难度现改走第一方 PolicyExpectimax 回退，能正常使用但棋力弱于桌面 TDL，
-  规则/种子/最高分口径不变。
+- Android TDL 已可用，但使用的是 **8-bit 分块量化权重**（83,886,172 B raw / APK 内
+  60,655,722 B 压缩资产，加载后约 268 MB 内存）；APK 约 69 MB。已验收仅 API34
+  x86_64 模拟器上的标签、计时和 standard 2-ply 整局对拍；arm64-v8a/armeabi-v7a
+  真机性能、内存压力、首次加载体验和所有模式的完整分数仍未实机验证。标准“最强”
+  = TDL 4-ply，模拟器初盘约 0.25–0.30 秒/步，比 easy/hard 慢。
 - 不把桌面 Chrome 的模拟桥接日志当作 Android 运行证据；本轮另有上面的真实
   emulator 日志与截图。

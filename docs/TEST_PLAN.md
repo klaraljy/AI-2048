@@ -1,7 +1,7 @@
 ---
 id: AI2048-2-TEST-PLAN
-version: 0.6.0
-status: Draft — S5 candidate, awaiting user approval; AI fallback/performance and seed investigation rows updated 2026-12-28
+version: 0.7.0
+status: Draft — S5 candidate, awaiting user approval; Android quantized TDL bundle rows updated 2026-12-28
 owner: klaraljy
 stage: S5
 last_verified: 2026-12-28
@@ -19,11 +19,11 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
   API 24/28/30/34/35 x86_64 模拟器）、1000 局/400k SHOULD 冲刺、5/6-ply TDL。
 - Risks: 无 Android 真机；模拟器以 `-no-audio` 运行（可听声音未验证），旧系统自带
   WebView 66/83 的 CSS 排版不完整，完整 UI 只在 API 34/35 的 WebView 113/124 验证；
-  Android vs Windows 同种子逐局对拍未做；Android 不打包 TDL，无权重时标准/easy/hard
-  回退 PolicyExpectimax（棋力弱于 TDL；hard+expert 在 API34 模拟器实测 4.9–5.9 ms/步）；
-  API34 软件渲染模拟器“测试档”自动演示约 3.2 步/秒，桌面同前端约 99 步/秒，剩余耗时
-  来自 WebView 绘制，真机未验证；TDL 4-ply 性能未达交互尝试；用户实机试玩未做；
-  UI 断连需手工重开；旧 `ai2048.best` 未迁移到新规则记录键。
+  Android 已打包 8-bit 分块量化 TDL 权重（83,886,172 B raw，APK 约 69 MB，首次加载
+  约 0.8–1.1 秒，约 268 MB 内存）；标准/简单/困难走 TDL；标准“最强”=4-ply，在 API34
+  模拟器首步约 0.25–0.30 秒，慢于 easy/hard。只有加载失败才回退 Policy（hard 最强
+  恢复 d3）。API34 验证，arm64/armeabi 真机、内存压力、UI 自动速度未测；用户实机试玩
+  未做；UI 断连需手工重开；旧 `ai2048.best` 未迁移到新规则记录键。
 
 ## 2. Environment
 
@@ -58,10 +58,10 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | TEST-004 | REQ-004 / AC-004 | 同上 | JSON 报告 + 统计/延迟/工作集元数据 | seed hash/commit/ruleset/thread、均值/中位/分位/到达率/延迟/RSS 均在报告；复跑 threads=2 逐局一致 | E3 | PASS（100 局确认范围） | EVID-004 |
 | TEST-005 | REQ-005 / AC-005 | easy/hard 规则，seeds-v1-100 | Policy 100 局 d1/d2 + chance/reference tests | 生成权重/位置/数值枚举由 core 提供，非 TDL 0.9/0.1；报告均分 easy d1 5281.16、hard d1 4118.76、d2 10593/8603.32 | E2/E3 | PASS（自动化）；用户试玩待做 | EVID-005 |
 | TEST-006 | REQ-006 / AC-006 | 旧 UI 文件（只读旧仓）与当前 web/ | hash 对比 + Chrome CDP | 7 个旧资产 hash 完全相同；旧 UI 键盘/撤销/难度/AI 全部 CDP PASS；无 JS 规则回退 | E3 | PASS（自动化）；用户实机试玩待做 | EVID-006 |
-| TEST-007 | REQ-007 / AC-007 | Android 工程、Gradle wrapper、NDK | `scripts/android-build.ps1` + `apksigner`/`aapt2`/`zipalign` + 检查 `compile_commands.json` | 离线构建成功；最终 APK 1,856,315 B、SHA256 `f9d6df99…e467`，v2 debug 签名，3 ABI，无 INTERNET，12 web 资产同步，16 KB 对齐；首方引擎编译命令为 `-g -O2`，不是 `-O0` | E3 | PASS（构建/静态） | EVID-007 / EVID-024 / EVID-029 / EVID-033 / EVID-038 / EVID-039 |
+| TEST-007 | REQ-007 / AC-007 | Android 工程、Gradle wrapper、NDK、TDL 权重资产 | `scripts/android-build.ps1 -TdlWeights ...` + `apksigner`/`aapt2`/`zipalign` + 检查 `compile_commands.json`/资产条目 | 离线构建成功；最终 APK 69,228,515 B、SHA256 `9e832e17…e118`，v2 debug 签名，3 ABI，无 INTERNET，12 Web 资产 + `assets/weights/4x6patt-q8-b16.bin`（deflate 60,655,722 B），16 KB 对齐；首方引擎和 TDL bridge 均 `-O2` | E3 | PASS（构建/静态） | EVID-007 / EVID-024 / EVID-029 / EVID-033 / EVID-038 / EVID-039 / EVID-043 |
 | TEST-008 | REQ-007 / AC-007 | 模拟 `AI2048Native.send` 的 Chrome 页 | CDP 原生桥粘合 | native transport、hard Policy、undo、hell AI PASS；仅 JS 粘合不是设备运行 | E2 | PASS（模拟）；不代表 JNI 真机 | EVID-008 |
 | TEST-009 | REQ-007 / AC-007 | API 35 x86_64 模拟器 | `adb install/launch`、离线、真实触摸、JNI/AI、insets；同种子对拍另见 TEST-010 | 安装/启动/离线/触摸/native AI 通过（历史 NOT_AVAILABLE 记录保留；无真机/对拍） | E4 | PASS（模拟器运行期；真机未测） | EVID-009 / EVID-022 |
-| TEST-010 | REQ-007 / AC-007 | 同上 | Android vs Windows 同 seed 对局 | 同 ruleset/操作下同盘面/分数/终局 | E4 | NOT_RUN（模拟器运行已补，但跨端同种子对拍未做） | EVID-010 |
+| TEST-010 | REQ-007 / AC-007 | 同上；Android final APK + 桌面 host | Android vs Windows 同 seed 对局 | standard 2-ply seed 12345、打包权重：Android App 与桌面均 333,968 / 12,584 步；其他 ruleset/强度/种子全矩阵未跑 | E4 | PARTIAL（已做标准 2p 单局对拍） | EVID-010 / EVID-044 |
 | TEST-011 | REQ-008 / AC-008（COULD） | 可选 EGTB | 隔离缓存探针 | 仅记录；不阻塞 | — | NOT_RUN（可选，未采购/未下载） | EVID-011 |
 | TEST-012 | REQ-009 / AC-009 | S5 文档 | TEST_PLAN/ledger/证据索引 | TEST_PLAN 已建；HANDOFF 与最终交付待 M9 | E1 | PARTIAL | EVID-012 |
 | TEST-013 | REQ-010 / AC-010 | hell 固定 seed，真实 GameSession | 研究/单元/基准 + CDP | 初始标准随机、候选枚举最小化、无额外 RNG、undo 恢复、UI hell 撤销、独立记录 key | E2/E3 | PASS（自动化）；用户试玩待做 | EVID-013 |
@@ -83,14 +83,15 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | TEST-029 | REQ-007（图标） | 桌面 `.ico`、旧项目 Android 资源、最终 APK | 对比图标生成脚本/各密度 PNG/adaptive XML；aapt2 badging；API35 launcher 截图 | Manifest 指向 `@mipmap/ic_launcher` + roundIcon；5 个密度 PNG/前景尺寸正确，与旧项目逐字节一致；桌面图标为橙底“2048”，不是蓝色占位矢量 | E3/E4 | PASS | EVID-035 / EVID-038 |
 | TEST-030 | REQ-007 / AC-007（API30 启动崩溃） | Android 11 API30 x86_64 模拟器；修复前 301c APK 与修复后 599f APK | 覆盖安装后 `am start -W`、logcat、Activity 前台状态 | 修复前：`PhoneWindow.getInsetsController` NullPointerException，`applySystemBarStyle` 先于 `setContentView`；修复后：无 FATAL、MainActivity resumed；API28/34/35 也通过启动回归 | E4 | PASS（模拟器；真机待确认） | EVID-036 |
 | TEST-031 | REQ-007 / AC-007（多版本 + 旧 WebView） | API24、28、30、34、35 x86_64 模拟器 | 启动矩阵；API28 WebView66 JS 解析；API34 WebView113 完整交互；API35 WebView124 完整回归 | API24/28/30 启动不崩但自带旧 WebView 的 CSS 排版不完整；移除 `??/?.` 与 `replaceChildren` 后 API28 不再 SyntaxError；API34/35 完整 UI、下拉、AI、大分数、静音通过 | E4 | PASS（模拟器；真机待确认） | EVID-037 |
-| TEST-032 | REQ-005/REQ-007（AI 可用性/性能）+ REQ-010/011（种子口径） | Android 14 API34 x86_64 模拟器；桌面无权重 host；固定 seed 12345 与连续无 seed 新局 | WebView DevTools 原生协议计时（hard/normal/hell × 入门/中等/最强）；`new_game` 连续 12 次；KIT | 优化前 hard+expert 首步 933.6 ms、中局 326.9 ms，最终 APK（回退 d2）5.9/4.9 ms；hell+expert 首步 60.4→20.1 ms；normal 无权重下三档均返回 `policy-expectimax-1/2` 且成功给出方向（4–6 ms/步）；UI 走子正常；桌面与 Android 各 12 个无 seed 新局均得到 12 个不同 seed；清数据后最高分为 0；自动测试剩余耗时见风险行（模拟器 WebView 绘制） | E3/E4 | PASS（Android 仅模拟器；hard 回退仍弱于桌面 TDL；真机自动速度未测） | EVID-040 / EVID-041 |
+| TEST-032 | REQ-005/REQ-007（无权重回退/种子口径） | 桌面无权重 host；Android 14 final APK 清数据；固定 seed 12345 与连续无 seed 新局 | 原生协议 `ai_move` 路由；`new_game` 连续 12 次；CTest | 桌面无权重 normal 三档分别 `policy-expectimax-1/2/2`；Android 有打包权重时标准/简单/困难走 TDL（见 TEST-033）；**hard 最强回退已恢复 d3**（CTest 断言 `policy-expectimax-3`）；桌面与 Android 各 12 个无 seed 新局得到 12 个不同 seed；清数据最高分 0 | E3/E4 | PASS（Android TDL 仅模拟器；回退棋力弱于 TDL） | EVID-040 / EVID-041 / EVID-044 |
+| TEST-033 | REQ-003/REQ-007（Android TDL 分数）+ REQ-010/011 | 83,886,172 B `AI2048Q2` 量化权重；最终 APK；API34 x86_64 模拟器 | 桌面 seeds-v1-100 基准（standard/easy/hard）；Android 安装后路由标签、首加载、整局 standard 2-ply seed 12345 | 100 局均分 standard 380,151 / easy 411,120 / hard 189,152（桌面原权重 393k/449k/194k）；Android 标签 normal=2p/3p/4p、easy=1p/2p/2p、hard=1p/2p/3p；首加载约 0.8–1.1 秒；standard 2-ply seed 12345 全盘 333,968 = 桌面同打包资产；标准 4-ply 初盘约 0.25–0.30 秒 | E3/E4 | PASS（Android 仅 API34 模拟器；真机/ARM/内存压力未测；量化后非桌面原权重逐字节相同） | EVID-043 / EVID-044 |
 
 ## 5. Failure / Cancellation / Recovery
 
 | Scenario | Input | Expected | Actual | Evidence |
 |---|---|---|---|---|
 | 非法方向 | 满/无合法方向 | 状态、RNG、分数不变 | `Game::ApplyMove` 无状态变化；core 单测覆盖 | CTest |
-| 缺权重 | 标准/easy/hard AI 无 `4x6patt.w` | 标准/easy/hard 回退第一方 PolicyExpectimax（不退回 JS），返回合法方向；棋力弱于 TDL | 标准 beginner/standard 分别返回 `policy-expectimax-1/2`；桌面无权重 host 与 Android API34 实测成功；hell 不受影响 | CTest / EVID-040 / EVID-041 |
+| 权重缺失/加载失败 | 桌面未传 `4x6patt.w`，或 Android APK 权重资产缺失/损坏 | 标准/easy/hard 回退第一方 PolicyExpectimax（不退回 JS），返回合法方向；棋力弱于 TDL | 标准 beginner/standard 返回 `policy-expectimax-1/2`；hard 最强回退 `policy-expectimax-3`（用户反馈后恢复）；桌面无权重 host 实测成功；Android 打包权重时走 TDL（TEST-033） | CTest / EVID-040 / EVID-041 / EVID-044 |
 | AI 取消/状态改变 | 新局/走子/撤销跨 AI 请求 | 旧结果 `stale_ai` 且不改盘面 | host `generation`/`state_seq` 设计；旧 UI `stateEpoch` 保护；无独立端到端取消自动化 | 部分未测（NOT_RUN） |
 | 断连 | host 关闭或 WS 断开 | 显示错误，可重新打开页面 | 旧 UI `#notice` 显示错误；无自动重连，未自动化 | 部分未测（NOT_RUN） |
 | 撤销 | 所有四 ruleset，含 hell | 恢复精确前态，按钮可用 | Game/GameSession + CDP hell undo PASS | EVID-013 |
@@ -100,9 +101,9 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 
 | Sample | Purpose | Available | Result | Skip Reason/Risk |
 |---|---|---|---|---|
-| TDL `4x6patt.w` | 真实标准 AI 基准 | 是（缓存） | PASS（100 seeds） | 权重未打包 Android；旧权重压缩下载曾中断 |
+| TDL `4x6patt.w` / 量化资产 | 真实标准 AI 基准与 Android 打包 | 是（缓存） | PASS（原始标准 100 局；量化标准/简单/困难各 100 局） | 原始权重不入 Git；Android 仅打包量化版本；真机未测 |
 | 用户旧 UI 资产 | 设计/动画/音效保真 | 是（旧仓只读） | PASS（hash 对比 + CDP） | 无用户人工视觉验收 |
-| Android APK | 离线运行 | 构建产物是 | E3 构建 + E4 API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI、旧 WebView 启动矩阵 | 没有真机 logcat/用户复测；Android vs Windows 同种子对拍未做；旧 WebView 的 CSS 不完整；模拟器 `-no-audio` 未验证可听声音 |
+| Android APK | 离线运行 | 构建产物是 | E3 构建 + E4 API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI、旧 WebView 启动矩阵；Android TDL 量化权重 route/整局 standard 2p 对拍 | 没有真机 logcat/用户复测；仅 standard 2p seed12345 做跨端逐局对拍；旧 WebView 的 CSS 不完整；模拟器 `-no-audio` 未验证可听声音；APK 约 69 MB/内存约 268 MB |
 | EGTB Standalone | 可选上限探针 | 否 | NOT_RUN | COULD 非阻塞，未下载/未审批 |
 
 ## 7. Red Checks
@@ -125,7 +126,8 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | Android 11 启动崩溃 | 若 `applySystemBarStyle()` 回到 `setContentView()` 之前，API30 会重新出现 `PhoneWindow.getInsetsController` NPE；`android-shell.test.mjs` 检查调用顺序与唯一性 | EVID-036 / EVID-034 |
 | 旧 WebView 解析失败 | 若前端重新使用 `??`、`?.` 或 `replaceChildren()`，API28 WebView66 会重新出现 `Unexpected token ?` | EVID-037 |
 | Android AI 慢回退 | 若去掉 `ANDROID` + `CONFIG:Debug` 的 `-O2` 接口选项，只有 JNI 包装层有优化、引擎重新变 `-O0`；`android-shell.test.mjs` 检查该选项，`compile_commands.json` 为运行期构建证据 | EVID-039 / EVID-040 |
-| 无权重 hard 最强重新变慢 | 若 hard+expert 回退重新使用 Policy d3，`GameSessionTest` 断言其标签必须为 `policy-expectimax-2` 会失败；Android 14 上 d3 实测首步 113.1 ms | EVID-040 / CTest |
+| 无权重 hard 最强分数退化 | 若把 hard+expert 回退重新压成 Policy d2，`GameSessionTest` 断言其标签必须为 `policy-expectimax-3` 会失败；临时 d2 曾让 hard 分数下降 | EVID-040 / CTest |
+| Android 标准/简单/困难退化为弱 Policy | 若 JNI 不再传 AssetManager、NativeBridge 不再传非空权重标记、或 TDL bridge 未被 Android 构建/链接，`android-shell.test.mjs` 会检查静态链路并失败；缺少权重资产时 Android 才会回退 Policy | EVID-043 / EVID-044 / EVID-045 |
 
 ## 8. Acceptance
 
@@ -137,7 +139,7 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | REQ-004 / AC-004 | PASS（100 局） | E3 | 未做 1000 局；交互 AI p95 预算未重新冻结 |
 | REQ-005 / AC-005 | PASS（自动化）；hard TDL 3p 194,382.08；hard 4p 单探针；用户试玩待做 | E3 | 用户实际 hand 体验未签收；hard 4p 未 100 局确认 |
 | REQ-006 / AC-006 | PASS（自动化）；下拉已用桌面真实鼠标与键盘复验，前端已纳入 KIT 语法/Node 测试，用户试玩待做 | E3 | 无用户实机视觉验收；无可听声音复验（模拟器无声）；断连不自动重连 |
-| REQ-007 / AC-007 | PARTIAL（E3 构建 + E4 多版本模拟器；API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI 通过；标准难度无权重回退可用、Android 14 引擎已优化） | E3/E4 | 无用户真机 logcat/复测；旧 WebView 的 CSS 仍不完整；Android vs Windows 同种子对拍未做；`-no-audio` 未验证可听输出；TDL 不在 APK，回退 Policy 棋力弱于桌面 |
+| REQ-007 / AC-007 | PARTIAL（E3 构建 + E4 多版本模拟器；API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI 通过；Android TDL 量化权重 standard/easy/hard 已接入并验证） | E3/E4 | 无用户真机 logcat/复测；旧 WebView 的 CSS 仍不完整；仅 standard 2p seed12345 做了跨端逐局对拍；`-no-audio` 未验证可听输出；APK 约 69MB、内存约 268MB、ARM/真机未测；标准 TDL 4-ply 较慢 |
 | REQ-008 / AC-008 | NOT_RUN（COULD） | E0 | 可选，不阻塞 |
 | REQ-009 / AC-009 | PARTIAL | E1 | HANDOFF/最终交付未完成（M9） |
 | REQ-010 / AC-010 | PASS（自动化） | E2/E3 | 用户试玩待做 |

@@ -463,3 +463,36 @@ entries:
     evidence_level: E2
     commit: 566a779
     timestamp: "2026-12-28T12:50:25+08:00"
+  - id: EVID-043
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/sync-web-assets.ps1 + scripts/android-build.ps1 -TdlWeights 4x6patt-q8-b16.bin; final APK 69,228,515 B, SHA256 9e832e17047bde8efe078bf5150e55eac08d39aa66201d33eb128bea5c61e118, evidence/AI-2048-2-android-tdl-bundle-debug.apk; APK asset assets/weights/4x6patt-q8-b16.bin raw 83,886,172 B (SHA256 188c53b621070a4a405870d6f9540d7374482605498b21e6c9ffcf5a8ea20cce), deflate 60,655,722 B; v2 debug signature, 3 ABI, 12 web assets, no INTERNET; log evidence/android-assemble-tdl-bundle-final.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 975282d
+    timestamp: "2026-12-28T13:40:32+08:00"
+  - id: EVID-044
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-033
+    command: 'tools/quantize-tdl-weights.py extracted four value tables from the 805,306,497 B 4x6patt.w into an 83,886,172 B AI2048Q2 block-16 int8 asset. Desktop seeds-v1-100 packed-weight means: standard 2-ply 380,151 (original 393,240.56), easy 2-ply 411,120 (449,015), hard 3-ply 189,152 (194,382.08). Android 14 final APK: TDL labels normal 2p/3p/4p, easy 1p/2p/2p, hard 1p/2p/3p, hell unchanged; first TDL load ~0.8-1.1 s; standard 2-ply seed 12345 full game 333,968 = desktop packed 333,968; standard 4-ply first move 0.25-0.30 s; UI standard 3-ply tile 2,4->2,2,4 with notice hidden and native channel. Hard+expert no-weight fallback restored to policy-expectimax-3 and asserted by CTest. Logs: evidence/android-tdl-final-route-labels.log, android-tdl-final-fullgame-seed12345.log, android-tdl-final-standard-ui.log, android-tdl-normal-bench-opt.log, tdl-packed-q8b16-std-d2-100.json, tdl-i8b16-easy-d2-100.json, tdl-i8b16-hard-d3-100.json'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 975282d
+    timestamp: "2026-12-28T13:45:41+08:00"
+  - id: EVID-045
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both: 68 first-party files format/tidy PASS, 59/59 CTest per config, 4 C++/CTest negatives, 8 browser JS syntax checks, bad_syntax.js rejected, 4 frontend test files PASS including Android TDL asset/route/-O2 guards, 12 web assets in sync, KIT gate PASS (log: evidence/kit-check-android-tdl-final.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 975282d
+    timestamp: "2026-12-28T13:53:44+08:00"
