@@ -1,10 +1,10 @@
 // AI-2048-2 的强度、速度、难度选项。
 //
 // 旧 UI 的外观、动画、音效、下拉框和默认值保持不变；这里只把数据接到新 C++ AI：
-//   - 标准难度：有 TDL 权重时用 TDL2048+（depth 为 TDL 搜索层数）；缺权重（含 Android）
-//     回退第一方 PolicyExpectimax（入门 1 层，中等/最强 2 层）
-//   - easy/hard：桌面有 TDL 权重时跨规则复用 TDL2048+ expectimax（简单 1/2 层，
-//     困难最强 3 层）；缺权重时回退第一方 PolicyExpectimax（简单/困难 1/2 玩家步）
+//   - 标准难度：TDL2048+（depth 为 TDL 搜索层数）；桌面加载完整 4x6patt.w，Android 从
+//     APK 加载 8-bit 分块量化权重；只有加载失败才回退第一方 PolicyExpectimax（1/2 层）
+//   - easy/hard：有 TDL 权重时跨规则复用 TDL2048+ expectimax（简单 1/2 层，
+//     困难最强 3 层）；加载失败时回退第一方 PolicyExpectimax（简单 1/2，困难最强 3 玩家步）
 //   - hell：入门/普通用第一方 AdversarialAdvisor minimax；中等/最强按真实
 //     确定性 AdversarialSpawner 深搜（4/5 步）
 // 难度是规则的一部分，由 host 的 new_game 决定；这里只是界面选项。
@@ -14,19 +14,19 @@ export const STRENGTH = {
     label: '入门',
     depth: 2,
     strength: 'beginner',
-    note: '标准为 TDL2048+ 2-ply；简单/困难为 TDL 1-ply；无权重时标准/简单/困难回退 Policy depth1；地狱入门为 minimax depth1',
+    note: '标准为 TDL2048+ 2-ply；简单/困难为 TDL 1-ply；权重加载失败时回退 Policy depth1；地狱入门为 minimax depth1',
   },
   standard: {
     label: '中等',
     depth: 3,
     strength: 'standard',
-    note: '标准为 TDL2048+ 3-ply；简单/困难为 TDL 2-ply；无权重时标准/简单/困难回退 Policy depth2；地狱为精确生成器深搜 depth5',
+    note: '标准为 TDL2048+ 3-ply；简单/困难为 TDL 2-ply；权重加载失败时回退 Policy depth2；地狱为精确生成器深搜 depth5',
   },
   expert: {
     label: '最强',
     depth: 4,
     strength: 'expert',
-    note: '标准为 TDL2048+ 4-ply；简单为 TDL 2-ply、困难为 TDL 3-ply；无权重时标准/简单/困难回退 Policy depth2；地狱为精确生成器深搜 depth6',
+    note: '标准为 TDL2048+ 4-ply；简单为 TDL 2-ply、困难为 TDL 3-ply；权重加载失败时标准/简单回退 Policy depth2、困难回退 depth3；地狱为精确生成器深搜 depth6',
   },
 };
 

@@ -15,6 +15,14 @@ namespace ai2048::ai::tdl_bridge {
 [[nodiscard]] bool LoadWeights(const std::string& path, std::string* error);
 [[nodiscard]] bool IsLoaded() noexcept;
 
+#if defined(__ANDROID__)
+// The Android APK ships a packed, block-quantized 4x6patt weight asset instead of the
+// 805 MB training file. The asset manager is supplied once by the JNI shell; the first AI
+// request loads and dequantizes the tables lazily on the native worker thread.
+void SetAndroidAssetManager(void* asset_manager);
+[[nodiscard]] bool LoadAndroidAssetWeights(std::string* error);
+#endif
+
 // exponents are core board exponents (row-major, 1 = tile 2, 2 = tile 4, ...).
 // Returns the upstream opcode: 0=up, 1=right, 2=down, 3=left; nullopt for no legal move/error.
 // depth_ply is the TDL search depth (1 means its one-step evaluation; use 2 or 4 for search).

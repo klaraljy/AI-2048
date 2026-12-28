@@ -37,10 +37,17 @@ constexpr int kExactHellStrongDepth = 6;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
 
-[[nodiscard]] int PolicyFallbackDepth(std::string_view strength) {
-  return (strength == "standard" || strength == "strong" || strength == "expert")
-             ? kPolicyDepthStrong
-             : kPolicyDepthNormal;
+[[nodiscard]] int PolicyFallbackDepth(core::RulesetId ruleset, std::string_view strength) {
+  int depth = (strength == "standard" || strength == "strong" || strength == "expert")
+                  ? kPolicyDepthStrong
+                  : kPolicyDepthNormal;
+  // Keep the tuned hard+expert fallback at 3 ply. Android uses TDL when its packaged weights
+  // load; this fallback is only for a missing/unreadable weight file, where score quality takes
+  // priority over the 3-ply latency (the Android engine is now optimized with -O2).
+  if (ruleset == core::RulesetId::kHardMixV1 && strength == "expert") {
+    depth = kHardExpertDepth;
+  }
+  return depth;
 }
 
 void SetError(std::string* error, const std::string& message) {
@@ -336,7 +343,7 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     // the fallback is explicitly weaker than TDL2048+ rather than a substitute for tuned strength.
     if (!direction.has_value()) {
       error.clear();
-      const int fallback_depth = PolicyFallbackDepth(job.strength);
+      const int fallback_depth = PolicyFallbackDepth(job.ruleset, job.strength);
       label = "policy-expectimax-" + std::to_string(fallback_depth);
       auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, fallback_depth, &error);
       if (!advisor.has_value()) {
@@ -390,10 +397,7 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     }
     if (!direction.has_value()) {
       error.clear();
-      // Keep the interactive fallback at 1/2 player moves for every stochastic ruleset.
-      // Three-ply PolicyExpectimax is an order of magnitude slower on sparse boards, and on
-      // Android (no TDL weights) it made hard + expert visibly slower than manual play.
-      const int fallback_depth = PolicyFallbackDepth(job.strength);
+      const int fallback_depth = PolicyFallbackDepth(job.ruleset, job.strength);
       label = "policy-expectimax-" + std::to_string(fallback_depth);
       auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, fallback_depth, &error);
       if (!advisor.has_value()) {

@@ -2,6 +2,7 @@
 //   - 启动器图标必须使用旧版/桌面同款的 mipmap + adaptive icon，而不是占位矢量图
 //   - 系统栏样式必须在 setContentView 之后调用，避免 Android 11 的 DecorView NPE
 //   - Android Debug 的引擎目标必须带优化，避免 AI 在 -O0 下每步数百毫秒
+//   - Android 从 APK 资产加载压缩 TDL 权重，而不是静默退回弱 Policy
 //
 // 运行： node tests\android-shell.test.mjs
 
@@ -100,6 +101,38 @@ check(
   'Android Debug 第一方引擎接口目标启用 -O2',
   /if\(ANDROID\)[\s\S]*?target_compile_options\(ai2048_compile_options INTERFACE \$<\$<CONFIG:Debug>:-O2>\)[\s\S]*?endif\(\)/.test(
     rootCmake
+  )
+);
+
+// 4. Android TDL 权重链路：JNI 需要 AssetManager，游戏会话要收到非空权重标记，
+//    TDL 移植目标必须在 Android 下构建/链接并带 Debug 优化。
+const nativeBridge = readFileSync(
+  join(ANDROID_MAIN, 'java', 'com', 'ai2048', 'workbench', 'NativeBridge.java'),
+  'utf8'
+);
+const jniBridge = readFileSync(join(ANDROID_MAIN, 'cpp', 'jni_bridge.cpp'), 'utf8');
+check(
+  'Android 原生桥从 APK 资产加载打包的 TDL 权重',
+  nativeBridge.includes(
+    'nativeCreate(activity.getAssets(), "android-asset:weights/4x6patt-q8-b16.bin")'
+  ) &&
+    jniBridge.includes('AAssetManager_fromJava') &&
+    jniBridge.includes('SetAndroidAssetManager')
+);
+check(
+  'Android 构建链接 TDL bridge 并为其 Debug 构建加 -O2',
+  /target_compile_options\(ai2048_tdl2048_bridge PRIVATE \$<\$<CONFIG:Debug>:-O2>\)/.test(
+    rootCmake
+  ) &&
+    /target_compile_definitions\(\s*ai2048_tdl2048_bridge PRIVATE NOSHM PREFER_GENERAL_INSTRUCTIONS\s*\)/.test(
+      rootCmake
+    ) &&
+    /target_link_libraries\(ai2048_ai PUBLIC ai2048_tdl2048_bridge\)/.test(rootCmake)
+);
+check(
+  'TDL 上游保留 Android/Clang 兼容补丁（非 constexpr 构造）',
+  readFileSync(join(ROOT, 'third_party', 'tdl2048', '2048.cpp'), 'utf8').includes(
+    'inline expectimax(utils::options::option opt)'
   )
 );
 

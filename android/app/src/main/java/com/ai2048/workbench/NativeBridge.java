@@ -1,5 +1,6 @@
 package com.ai2048.workbench;
 
+import android.content.res.AssetManager;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 
@@ -25,7 +26,7 @@ public final class NativeBridge {
 
     public NativeBridge(MainActivity activity) {
         this.activity = activity;
-        this.handle = nativeCreate("");
+        this.handle = nativeCreate(activity.getAssets(), "android-asset:weights/4x6patt-q8-b16.bin");
         if (this.handle == 0L) {
             throw new IllegalStateException("native session creation failed");
         }
@@ -70,7 +71,7 @@ public final class NativeBridge {
         nativeDestroy(handle);
     }
 
-    private static native long nativeCreate(String weightsPath);
+    private static native long nativeCreate(AssetManager assetManager, String weightsPath);
     private static native String nativeRequest(long handle, String requestJson);
     private static native void nativeDestroy(long handle);
 }

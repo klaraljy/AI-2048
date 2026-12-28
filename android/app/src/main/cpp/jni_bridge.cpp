@@ -1,11 +1,14 @@
 #include <jni.h>
 
+#include <android/asset_manager_jni.h>
+
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 
+#include "ai/tdl2048_bridge.h"
 #include "protocol/protocol.h"
 #include "session/game_session.h"
 
@@ -35,8 +38,9 @@ jlong g_next_handle = 1;
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL Java_com_ai2048_workbench_NativeBridge_nativeCreate(
-    JNIEnv* env, jclass /*clazz*/, jstring weights_path) {
+    JNIEnv* env, jclass /*clazz*/, jobject asset_manager, jstring weights_path) {
   try {
+    ai2048::ai::tdl_bridge::SetAndroidAssetManager(AAssetManager_fromJava(env, asset_manager));
     auto session =
         std::make_shared<ai2048::session::GameSession>(JavaStringToCpp(env, weights_path));
     const std::lock_guard<std::mutex> lock(g_sessions_mutex);

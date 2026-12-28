@@ -24,8 +24,8 @@
     },
     {
       "path": "js/config.js",
-      "sha256": "0fa6a545ceb812cd89bd177fe6708574579781586a6fafe98962546ef0abdc47",
-      "bytes": 4569
+      "sha256": "5da03a07193bcd7166227c3f1af1f96516df77ef05ceebf4fea3f093e265adf7",
+      "bytes": 4605
     },
     {
       "path": "js/input.js",
@@ -34,8 +34,8 @@
     },
     {
       "path": "js/main.js",
-      "sha256": "fad9d3ab9ffb7a28743154771cd89bbb42fcc164760eb355bf9588340975045e",
-      "bytes": 41697
+      "sha256": "8aada6e28d0aa3c02ebfce33721c07e7065cfeefd1f324c40a1c083199a66a32",
+      "bytes": 41775
     },
     {
       "path": "js/renderer.js",
@@ -59,8 +59,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "211a800c5df4e0618bd6f13fc66973e6904a36487bab886cdf7b6ebbf900b654",
-      "bytes": 3463
+      "sha256": "921578c26c73412d8e3c1ec94b6e467d74553fb7829804969d212085d5a59e96",
+      "bytes": 3527
     }
   ]
 }

@@ -84,8 +84,7 @@ TEST(GameSessionTest, BlockingAiHandlesEveryRulesetWithTheCorrectAdvisor) {
   const std::string hard_expert =
       session.HandleBlocking(MakeRequest(9, "ai_move", R"({"strength":"expert"})"));
   EXPECT_NE(hard_expert.find(R"("ok":true)"), std::string::npos);
-  EXPECT_NE(hard_expert.find("policy-expectimax-2"), std::string::npos);
-  EXPECT_EQ(hard_expert.find("policy-expectimax-3"), std::string::npos);
+  EXPECT_NE(hard_expert.find("policy-expectimax-3"), std::string::npos);
 }
 
 TEST(GameSessionTest, StateReportsSnapshotAndRulesetList) {

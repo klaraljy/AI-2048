@@ -30,9 +30,10 @@ AI 全部由 C++ `GameSession` 产生。页面里的 `game` 只是当前 snapsho
 ```
 
 打开 `http://127.0.0.1:47800/`。标准模式在桌面需要加载 `4x6patt.w` 才能使用
-TDL2048+；缺权重（包括不打进 APK 的 Android 端）时，标准/简单/困难都回退第一方
-PolicyExpectimax（严格枚举当前 ruleset 生成权重；标准/简单/困难均为 1/2 层），
-功能可用但棋力弱于 TDL2048+，不再报 `ai_unavailable`。简单/困难在桌面有 TDL 权重时
+TDL2048+；Android APK 从本地资产加载 8-bit 分块量化后的 4x6patt 权重，首次 AI 请求
+时懒加载。只有权重加载失败（或桌面未传权重）时，标准/简单/困难才回退第一方
+PolicyExpectimax（严格枚举当前 ruleset 生成权重；标准/简单 1/2 层，困难最强 3 层；
+棋力弱于 TDL2048+）。简单/困难有 TDL 权重时
 复用 TDL2048+ expectimax（标准概率模型，跨规则；困难最强档为 3-ply）。地狱入门/普通
 使用独立 AdversarialAdvisor minimax，中等/最强使用 HellExactAdvisor 按实际确定性
 AdversarialSpawner 深搜 5/6 步；生成规则仍使用冻结的第一方简单评估，AI 叶子使用
