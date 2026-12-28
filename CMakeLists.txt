@@ -20,6 +20,14 @@ target_compile_options(
     $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Werror>
 )
 
+if(ANDROID)
+  # Gradle's debug variant passes "-g" without any optimization level. Only the JNI wrapper had
+  # -O2, leaving core/AI/session compiled at -O0: hard+expert took 0.3-0.9 s per move on an Android
+  # 14 emulator while the optimized desktop build takes a few milliseconds. Keep debug symbols and
+  # assertions, but optimize the first-party engine at the Release level in Android debug builds.
+  target_compile_options(ai2048_compile_options INTERFACE $<$<CONFIG:Debug>:-O2>)
+endif()
+
 # KIT smoke target: proves the toolchain/gates before product code exists.
 add_library(ai2048_kit_probe STATIC src/kit/kit_probe.cpp)
 target_include_directories(ai2048_kit_probe PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")

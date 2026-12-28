@@ -69,9 +69,23 @@ TEST(GameSessionTest, BlockingAiHandlesEveryRulesetWithTheCorrectAdvisor) {
   const std::string standard =
       session.HandleBlocking(MakeRequest(5, "new_game", R"({"difficulty":"normal","seed":"7"})"));
   ASSERT_NE(standard.find(R"("ok":true)"), std::string::npos);
-  const std::string unavailable = session.HandleBlocking(MakeRequest(6, "ai_move"));
-  EXPECT_NE(unavailable.find(R"("ok":false)"), std::string::npos);
-  EXPECT_NE(unavailable.find("ai_unavailable"), std::string::npos);
+  const std::string standard_ai =
+      session.HandleBlocking(MakeRequest(6, "ai_move", R"({"strength":"standard"})"));
+  EXPECT_NE(standard_ai.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(standard_ai.find("policy-expectimax-2"), std::string::npos);
+  const std::string beginner_ai =
+      session.HandleBlocking(MakeRequest(7, "ai_move", R"({"strength":"beginner"})"));
+  EXPECT_NE(beginner_ai.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(beginner_ai.find("policy-expectimax-1"), std::string::npos);
+
+  const std::string hard =
+      session.HandleBlocking(MakeRequest(8, "new_game", R"({"difficulty":"hard","seed":"7"})"));
+  ASSERT_NE(hard.find(R"("ok":true)"), std::string::npos);
+  const std::string hard_expert =
+      session.HandleBlocking(MakeRequest(9, "ai_move", R"({"strength":"expert"})"));
+  EXPECT_NE(hard_expert.find(R"("ok":true)"), std::string::npos);
+  EXPECT_NE(hard_expert.find("policy-expectimax-2"), std::string::npos);
+  EXPECT_EQ(hard_expert.find("policy-expectimax-3"), std::string::npos);
 }
 
 TEST(GameSessionTest, StateReportsSnapshotAndRulesetList) {

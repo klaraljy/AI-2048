@@ -1,6 +1,7 @@
 // Android 外壳的静态回归测试（不需要 Android SDK）：
 //   - 启动器图标必须使用旧版/桌面同款的 mipmap + adaptive icon，而不是占位矢量图
 //   - 系统栏样式必须在 setContentView 之后调用，避免 Android 11 的 DecorView NPE
+//   - Android Debug 的引擎目标必须带优化，避免 AI 在 -O0 下每步数百毫秒
 //
 // 运行： node tests\android-shell.test.mjs
 
@@ -91,6 +92,16 @@ check(
   `setContentView=${setContentViewIndex} applySystemBarStyle=${systemBarIndex}`
 );
 check('applySystemBarStyle 只调用一次', systemBarCalls === 1, `calls=${systemBarCalls}`);
+
+// 3. Android debug 性能回归：Gradle 默认 Debug 只传 -g，曾让核心/AI/会话全部 -O0。
+//    JNI 包装层自己的 -O2 不够；优化开关必须在所有第一方目标继承的接口目标上。
+const rootCmake = readFileSync(join(ROOT, 'CMakeLists.txt'), 'utf8');
+check(
+  'Android Debug 第一方引擎接口目标启用 -O2',
+  /if\(ANDROID\)[\s\S]*?target_compile_options\(ai2048_compile_options INTERFACE \$<\$<CONFIG:Debug>:-O2>\)[\s\S]*?endif\(\)/.test(
+    rootCmake
+  )
+);
 
 console.log('');
 if (failures > 0) {

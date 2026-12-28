@@ -589,18 +589,20 @@ function rulesHtml() {
     ${strengthRows}
   </table>
   <p class="rule-note">
-    标准模式使用 MIT TDL2048+ 4x6patt 权重和 expectimax；入门/中等/最强分别映射
-    TDL 2/3/4 层。简单与困难模式在有 TDL 权重时跨规则复用 TDL2048+ expectimax
-    （简单 1/2 层、困难最强 3 层，沿用上游标准概率模型）；缺权重时回退第一方
-    PolicyExpectimax（按当前 ruleset 的真实生成权重枚举）。地狱入门/普通使用独立
+    标准模式在有 TDL 权重时使用 MIT TDL2048+ 4x6patt 权重和 expectimax；入门/中等/
+    最强分别映射 TDL 2/3/4 层。简单与困难模式有 TDL 权重时跨规则复用 TDL2048+
+    expectimax（简单 1/2 层、困难最强 3 层，沿用上游标准概率模型）。缺权重（包括
+    Android APK）时，标准/简单/困难都回退第一方 PolicyExpectimax（按当前 ruleset 的
+    真实生成权重枚举；三个难度均为 1/2 层，避免 3 层在手机上卡顿）。地狱入门/普通使用独立
     AdversarialAdvisor minimax；中等/最强使用 HellExactAdvisor，按实际确定性
     AdversarialSpawner 深搜 5/6 步。两者都不借用 TDL 的随机期望；地狱生成规则仍使用
     冻结的第一方评估。
   </p>
   <p class="rule-note">
     AI 的建议只是建议：每个方向都要经过 core 的合法步校验才会落到棋盘上；AI 永不调用撤销。
-    标准模式需要加载 4x6patt.w，缺权重会显示明确错误；简单/困难缺权重会自动使用第一方
-    PolicyExpectimax。引擎未连接时页面报错，不会退回 JS 规则计算。
+    标准模式在桌面需要 --weights 才能使用 TDL2048+；缺权重或加载失败会自动使用第一方
+    PolicyExpectimax（棋力弱于 TDL）。Android 不打包 805 MB 权重，因此标准难度也走
+    该回退。引擎未连接时页面报错，不会退回 JS 规则计算。
   </p>
 
   <h3>AI 速度</h3>

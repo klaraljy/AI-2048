@@ -37,6 +37,12 @@ constexpr int kExactHellStrongDepth = 6;
 constexpr std::uint64_t kDecimalBase = 10U;
 constexpr unsigned int kSeedEntropyShift = 32U;
 
+[[nodiscard]] int PolicyFallbackDepth(std::string_view strength) {
+  return (strength == "standard" || strength == "strong" || strength == "expert")
+             ? kPolicyDepthStrong
+             : kPolicyDepthNormal;
+}
+
 void SetError(std::string* error, const std::string& message) {
   if (error != nullptr) {
     *error = message;
@@ -317,13 +323,27 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     } else if (job.strength == "standard") {
       depth = kTdlDepthStandard;
     }
-    label = "tdl2048+" + std::to_string(depth) + "p";
-    auto advisor = ai::Tdl2048Advisor::Create(weights_path, depth, &error);
-    if (!advisor.has_value()) {
-      return {false, error.empty() ? "TDL2048+ unavailable (pass --weights)" : error,
-              "ai_unavailable"};
+    if (!weights_path.empty()) {
+      auto tdl = ai::Tdl2048Advisor::Create(weights_path, depth, &error);
+      if (tdl.has_value()) {
+        direction = tdl->Suggest(job.board);
+        label = "tdl2048+" + std::to_string(depth) + "p";
+      }
     }
-    direction = advisor->Suggest(job.board);
+    // Android does not ship the 805 MB TDL weight file. A missing or unreadable weight file must
+    // not make standard 2048 unplayable, so use the same first-party chance-aware fallback as
+    // easy/hard. Keep it at 1/2 player moves: the 3-ply fallback is much slower interactively, and
+    // the fallback is explicitly weaker than TDL2048+ rather than a substitute for tuned strength.
+    if (!direction.has_value()) {
+      error.clear();
+      const int fallback_depth = PolicyFallbackDepth(job.strength);
+      label = "policy-expectimax-" + std::to_string(fallback_depth);
+      auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, fallback_depth, &error);
+      if (!advisor.has_value()) {
+        return {false, error, "ai_error"};
+      }
+      direction = advisor->Suggest(job.board);
+    }
   } else if (job.ruleset == core::RulesetId::kHellV1) {
     int exact_depth = 0;
     if (job.strength == "strong" || job.strength == "expert") {
@@ -370,8 +390,12 @@ AiReply ComputeAi(const AiJob& job, const std::string& weights_path) {
     }
     if (!direction.has_value()) {
       error.clear();
-      label = "policy-expectimax-" + std::to_string(depth);
-      auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, depth, &error);
+      // Keep the interactive fallback at 1/2 player moves for every stochastic ruleset.
+      // Three-ply PolicyExpectimax is an order of magnitude slower on sparse boards, and on
+      // Android (no TDL weights) it made hard + expert visibly slower than manual play.
+      const int fallback_depth = PolicyFallbackDepth(job.strength);
+      label = "policy-expectimax-" + std::to_string(fallback_depth);
+      auto advisor = ai::PolicyExpectimaxAdvisor::Create(job.ruleset, fallback_depth, &error);
       if (!advisor.has_value()) {
         return {false, error, "ai_error"};
       }
