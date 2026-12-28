@@ -76,3 +76,21 @@ related: ../CHANGE_REQUEST_001_CREATIVE_MODES.md, ADR-002-architecture.md, ../AR
 - 若未来需要 7×7/8×8、额外特殊块或自定义合并规则，按 CR 新增条目重新评审，不自动
   扩展本 ADR 范围。
 - 用户最终确认后，才把本 ADR 与 CR-001 的状态改为正式 Approved；当前不得自批准。
+
+## 6. 截至阶段 1 的落地核对（2026-12-28）
+
+- 标准端：`AI2048_ENABLE_AI` 默认开启，标准桌面/Android AI 大包行为保持；CMake/Gradle
+  `noai` 变体真正关闭 TDL bridge 与走棋决策库，`GameSession` 的 AI 入口返回
+  `ai_unavailable`；hell 规则必需的 `AdversarialSpawner`/评估仍保留。两 flavor 包名
+  与数据目录隔离，可并存。
+- 创造端：独立 `creative-engine.js`/`creative-solver.js`/`creative-storage.js` 与
+  `creative-main.js`/`creative.html`/`creative.css`；标准端与桌面只新增模式导航和
+  `capabilities.js`，不把 JS 规则接回标准端。
+- 桌面：同目录单 host 服务 `index.html` 与 `creative.html`；新交付候选为
+  `v 0.2.0\desktop`，旧 `v 0.1.1` 原样保留。实际启动器二进制与既有 EVID-049 相同。
+- Android：最终 AI 大包与无 AI 小包均完成构建、APK 资产/权限/符号检查、Android 14
+  API34 模拟器安装启动与核心交互；另在 Android 11 API30（WebView 83）完成两包启动、
+  能力与标准/创造走子语义验证，但旧 WebView 不支持 `aspect-ratio`，视觉布局不完整；
+  尚无 Android 8/API24、真机/ARM 运行证据。
+- 边界：阶段 1 只完成 CR 的 v8 玩法基线、生成实验室和编辑器/关卡工具；CR 的
+  REQ-024/025/026 等阶段 2/3 项仍未完成，本 ADR 的决策不意味着这些项已验收。

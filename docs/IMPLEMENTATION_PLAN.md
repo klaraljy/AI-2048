@@ -1,17 +1,47 @@
 ---
 id: AI2048-2-IMPLEMENTATION-PLAN
-version: 0.1.1
+version: 0.2.0
 status: Active
 owner: klaraljy
 stage: S4
 last_verified: 2026-12-28
-related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md, ADR/ADR-002-architecture.md
+related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md, ADR/ADR-002-architecture.md, CHANGE_REQUEST_001_CREATIVE_MODES.md, ADR/ADR-003-creative-mode-and-editions.md
 ---
 
 # AI-2048-2 详细实施计划（S4 长计划）
 
 > 用户 2026-12-26：「开始吧，写个详细一点的，做一个长一点的计划。可能要写很久哦，不要紧。」
 > 本文件是 S4 的工作路线图（Active），不是新的需求/审批门。需求与验收以已批准的 [REQUIREMENTS.md](REQUIREMENTS.md) 为准；任何范围变化先更新计划并让用户确认。
+
+> **2026-12-28 范围变更（用户确认，分阶段验收）**：标准端冻结在现有 4×4 + AI，新增
+> 独立“创造工坊”（纯 JS、无走棋 AI）。最新需求和阶段边界以
+> [CHANGE_REQUEST_001_CREATIVE_MODES.md](CHANGE_REQUEST_001_CREATIVE_MODES.md) 与
+> [ADR-003](ADR/ADR-003-creative-mode-and-editions.md) 为准；下文 M1~M9 及“当前基线”
+> 中与 Android/桌面产物、Web 资产数或“第 4 点只评审”冲突的内容是历史记录，以本节
+> 和 CR-001 为准。
+
+## 当前执行快照（2026-12-28，CR-001 阶段 1 候选）
+
+- **代码**：`ce16c8a` `feat: add creative workshop and no-AI Android edition`。
+- **实现**：标准端能力开关与双模式导航；创造工坊 v8 玩法基线（3/4/5/6、十种模式、
+  编辑器/收藏/关卡码、4×4 BFS 谜题生成/最短解/星级）；2/4/8/16 权重、均衡牌库与
+  1/3 预告；独立版本化存储；Android `ai`/`noai` 双 flavor 与原生关闭 AI；桌面单 host
+  双页面。
+- **门禁**：`scripts/kit-check.ps1 -Config both` PASS，69 个首方文件、Debug/Release
+  各 60/60 CTest、4 个负例、14 个浏览器脚本、9 个 Node 测试文件、20 个 Web 资产；
+  日志 `evidence/kit-check-creative-phase1.log`。专项检查 79+20+93+9+24 项全通过。
+- **交付候选**：`E:\MyGithubProjects\AI-2048\v 0.2.0`。桌面 874,980,176 B（包内 host+
+  新 Web+805 MB 权重，快捷方式已指向新包）；AI APK 67,111,448 B /
+  `28434024…fdfe`；无 AI APK 1,419,369 B / `52ca25d4…9bd3`。两 APK 在 API34 模拟器
+  并存并完成能力/走子/创造页检查；另在 API30（WebView 83）完成启动/能力/走子语义，
+  但旧 WebView `aspect-ratio` 不支持导致布局不完整（详见 TEST_PLAN/TEST-042）。
+- **候选验收状态**：TEST-037..042 见 `docs/TEST_PLAN.md`；REQ-020/021/022/023/027/028/
+  030/031/032/033 阶段 1 候选通过；REQ-029 桌面 launcher 点击/托盘因旧实例运行只
+  部分（启动器二进制与历史实测相同）；REQ-024/025（完整配方生态）/026 未完成。
+- **下一工作包（阶段 2）**：REQ-024 分数/合并/限时/无尽/禅意/生存目标与回合、时间限制
+  与后台/恢复语义；之后阶段 3 配方生态/统计/成就；阶段 4 终验含 API30 旧 WebView
+  完整布局、Android 8/API24 与真机回归。每阶段先补测试/证据再更新状态，仅用户可批准
+  阶段验收。
 
 ## 0. 执行原则（每个切片都适用）
 

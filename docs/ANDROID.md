@@ -12,9 +12,10 @@
   的 edge-to-edge 下标题、最高分和控件不会被状态栏或刘海覆盖；API < 30 使用 legacy
   inset 与 light-bar flags。WebView 本身仍占满系统栏之间的内容区。
 - `NativeBridge.java`：注入 `window.AI2048Native`；JS 接口是
-  `send(requestJson)` 与 `setAutoRunning(running)`。前者在后台线程调 JNI，回包回到
-  `window.__ai2048NativeOnMessage(raw)`；后者只控制 Android 屏幕常亮和前台保活服务，
-  不参与规则或 AI 计算。不把规则或 AI 写进 Java。
+  `send(requestJson)`、`setAutoRunning(running)` 与 `getEdition()`。`send` 在后台线程调
+  JNI，回包回到 `window.__ai2048NativeOnMessage(raw)`；`setAutoRunning` 只控制 Android
+  屏幕常亮和前台保活服务；`getEdition` 返回 `BuildConfig.EDITION`（`standard-ai` 或
+  `creative-noai`），供 `capabilities.js` 隐藏跨端不提供的控件。不把规则或 AI 写进 Java。
 - `android/app/src/main/cpp/jni_bridge.cpp`：薄 JNI。`nativeCreate` 用句柄表持有
   `std::shared_ptr<GameSession>`，`nativeRequest` 解析同一份协议 JSON 后调用
   `GameSession::HandleBlocking`，`nativeDestroy` 移除句柄；运行中的请求仍持有
@@ -35,7 +36,9 @@
   `Tdl2048Advisor` 在 Android 上调用 `LoadAndroidAssetWeights`；`GameSession` 的
   weight 标记为非空 `android-asset:weights/4x6patt-q8-b16.bin`，所以标准/简单/困难
   走 TDL 路由。权重不是静默跳过。资产由 `scripts/android-build.ps1 -TdlWeights`
-  复制到 `android/app/src/main/assets/weights/`，该目录在 `.gitignore` 中。
+  复制到 `android/app/src/ai/assets/weights/`，该目录在 `.gitignore` 中；`noai`
+  flavor 不包含该目录，`BuildConfig.AI_ENABLED=false` 时 NativeBridge 传空权重标记给
+  会话（`AI2048_ENABLE_AI=OFF`，AI 请求被 stub 为 `ai_unavailable`）。
 - **Android Debug 原生优化**：Gradle 的 Debug 变体默认只传 `-g` 而不传优化选项；
   以前只有 `jni_bridge.cpp` 单独带 `-O2`，核心/AI/会话仍是 `-O0`。根
   `CMakeLists.txt` 现在为 `ANDROID` + `CONFIG:Debug` 的公共接口目标
@@ -80,25 +83,87 @@
 
 ```powershell
 & '.\scripts\sync-web-assets.ps1'          # 仅复制 web/，写清单
-& '.\scripts\android-build.ps1' -TdlWeights '.\4x6patt-q8-b16.bin'  # 打包压缩 TDL 权重
-# 默认 offline debug；-Online 可联网解析。不传 -TdlWeights 仍可构建，但会回退 Policy。
-# 产物：android\app\build\outputs\apk\debug\app-debug.apk
+& '.\scripts\android-build.ps1' -Flavor noai   # 无 AI 小包，不打包权重
+& '.\scripts\android-build.ps1' -Flavor ai `
+  -TdlWeights '.\4x6patt-q8-b16.bin'            # AI 大包，打包压缩 TDL 权重
+# 默认 offline debug；-Online 可联网解析。-Flavor all 一次构建两包。
+# 产物：
+#   android\app\build\outputs\apk\ai\debug\app-ai-debug.apk
+#   android\app\build\outputs\apk\noai\debug\app-noai-debug.apk
 ```
 
-`android/app/build.gradle` 固定 `applicationId com.ai2048.workbench`、minSdk 24、
-targetSdk 35、三个 ABI（arm64-v8a / armeabi-v7a / x86_64）；`aapt2` 用 SDK 的
-build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以同一仓库
-根 `CMakeLists.txt` 为子目录，设置 `AI2048_BUILD_DESKTOP_TOOLS=OFF`、`BUILD_TESTING=OFF`，
-构建 `ai2048_jni` 与其链接的第一方引擎库；Android Debug 的第一方引擎带 `-O2`。
+`android/app/build.gradle` 使用 `flavorDimensions 'edition'`，minSdk 24、targetSdk 35、
+三个 ABI（arm64-v8a / armeabi-v7a / x86_64）；`aapt2` 用 SDK 的 build-tools 35 本地
+二进制（`android.aapt2FromMavenOverride`）。
+
+| flavor | 包名 / 标签 | 原生 | 资源与入口 |
+|---|---|---|---|
+| `ai` | `com.ai2048.workbench` / `AI-2048-2` | `AI2048_ENABLE_AI=ON`；构建 TDL bridge 与全部 AI advisor；`BuildConfig.AI_ENABLED=true`、`EDITION=standard-ai` | `src/ai/assets/weights/4x6patt-q8-b16.bin`；UI 隐藏创造入口；保留标准 AI 与后台自动演示 |
+| `noai` | `com.ai2048.workbench.noai` / `AI-2048-2 玩法版` | `AI2048_ENABLE_AI=OFF`；只编译 `adversarial_spawner.cpp` + `board_evaluation.cpp`（hell 规则必需），无 TDL/Policy/Adversarial 走棋决策器；`AI_ENABLED=false`、`EDITION=creative-noai` | 无权重；独立青绿色图标 `src/noai/res`；`src/noai/AndroidManifest.xml` 移除通知/前台服务/唤醒权限与 `.AutoRunService`；标准端隐藏 AI 控件、保留四档难度；显示创造工坊 |
+
+CMake 以同一仓库根 `CMakeLists.txt` 为子目录，设置
+`AI2048_BUILD_DESKTOP_TOOLS=OFF`、`BUILD_TESTING=OFF`，构建 `ai2048_jni` 与其链接的
+第一方引擎库；Android Debug 的第一方引擎带 `-O2`。`GameSession` 用
+`#if AI2048_ENABLE_AI` 编译 AI 路径；关闭时 `ai_move` 返回 `ai_unavailable`，标准端
+人类走子与 hell 规则仍可用。
 离线生成量化权重：`python tools/quantize-tdl-weights.py <4x6patt.w> <packed.bin>`；
-构建时复制到 `android/app/src/main/assets/weights/4x6patt-q8-b16.bin`（gitignored）。
-该目录不存在/缺权重时构建只产生回退版 APK，需明确知道分数会下降。
+AI flavor 构建时复制到 `android/app/src/ai/assets/weights/4x6patt-q8-b16.bin`
+（gitignored，`src/main` 下旧路径已删除）。该目录不存在/缺权重时 AI flavor 构建只产生
+回退 Policy 的 APK，需明确知道分数会下降；noai 有意不打包权重、不因缺权重报错。
 
 资源同步：`scripts/sync-web-assets.ps1` 递归复制 `web/` 下全部文件到
 `android/app/src/main/assets/web/`，删除生成目录里的旧文件，并写
 `assets/web-manifest.json`（每文件 SHA256/字节数）。`-Check` 用于 KIT gate 防漂移。
 
-## 构建验证（2026-12-27）
+## 2026-12-28 CR-001 阶段 1：双 flavor 构建与验证
+
+代码提交 `ce16c8a`。下面两包是阶段 1 最终候选；历史章节记录的是 v0.1.1 的旧单包，
+不应再把 `apk/debug/app-debug.apk` 当作当前交付。
+
+| 项目 | AI 大包 | 无 AI 小包 |
+|---|---|---|
+| 构建命令 | `android-build.ps1 -Flavor ai -TdlWeights <q8.bin>` | `android-build.ps1 -Flavor noai` |
+| APK | 67,111,448 B | 1,419,369 B |
+| SHA-256 | `2843402402a7e4d14ac01da385161a0214fce9c7c8b369587e0295ace588fdfe` | `52ca25d4bcf1f0728cb304a5f3016e9928f62425433fb6a6ea455a94a4449bd3` |
+| 包名/标签 | `com.ai2048.workbench` / `AI-2048-2` | `com.ai2048.workbench.noai` / `AI-2048-2 玩法版` |
+| 资产 | 1 个 83,886,172 B 量化权重（APK 内 deflate 60,655,722 B）+ 20 个 Web 资产 | 0 权重 + 20 个 Web 资产 |
+| 权限 | POST_NOTIFICATIONS、FOREGROUND_SERVICE、FOREGROUND_SERVICE_SPECIAL_USE、WAKE_LOCK（自动演示需要） | **0 个**（manifest merge 结果无 requested permission；无 INTERNET） |
+| 签名/ABI | v2 debug，arm64-v8a/armeabi-v7a/x86_64 | 同左 |
+
+- **API34 实测**（Android 14 x86_64 模拟器，两包 `adb install -r` 并存，旧数据保留）：
+  - AI：`getEdition=standard-ai`、`no-creative=true`、`no-ai=false`、模式导航
+    `display:none`、AI 控件可见；seed 12345 保留，native AI 一步使方块
+    `[2,2,4]→[2,2,4,4]`、`aiChannel=native`、无错误提示/FATAL。
+  - noAI：`getEdition=creative-noai`、`no-ai=true`、模式导航可见、AI 操作/强度控件
+    `display:none`，难度仍为 `hell`、seed 12345 保留；标准端手动/hell 走子成功；点
+    “创造工坊”加载 `creative.html`；`adb input swipe` 在创造棋盘上把步数 0→1；
+    412 CSS px 视口棋盘 380×380，`scrollWidth==innerWidth`。
+- **静态检查**：`aapt2 dump badging`、`apksigner verify --verbose`、zip 条目清点；
+  noAI 的 x86_64 `libai2048_jni.so` 无 `Tdl2048`/`PolicyExpectimax`/`Adversarial`/
+  `HellExact` 等决策符号与 `4x6patt` 字符串，只有规则必需的 spawner/评估以及
+  `ai_unavailable` stub。AI 包 x86_64 so 含 TDL 决策符号。
+- **日志**：`android-assemble-ai-final.log`、`android-assemble-noai-clean.log`、
+  `android-final-two-apks-verify.log`、`android-ai-flavor-final-verification.log`、
+  `android-noai-final-verification.log`、`android-noai-creative-before/after-swipe.log`、
+  `android-dual-final-coexistence.log`、`android-noai-creative.png`。
+- **Android 11 API30 旧 WebView 83.0.4103.120 运行语义**：新建 `ai2048_api30` AVD，
+  两包均能安装启动；AI 包能力为 `standard-ai`/隐藏创造入口，noAI 包为
+  `creative-noai`/显示创造入口且隐藏 AI；noAI 标准模式用 seed 12345 手动走子成功、
+  创造引擎 `newGame→move` 成功，无 FATAL/SyntaxError/TypeError。**排版不完整**：旧
+  WebView 不支持 `aspect-ratio`，`board-wrap` 高度计算为 24 px，棋盘不可见；截图
+  `android-api30-noai-creative.png`。这与项目既有“旧 WebView CSS 布局不完整”边界一致，
+  不是新的 JS 语法错误；完整 UI 仍以 API34 WebView 113 为准。
+- **交付副本**：`E:\MyGithubProjects\AI-2048\v 0.2.0\AI-2048-2-ai-debug.apk`、
+  `AI-2048-2-noai-play-debug.apk`；备份在 evidence 的
+  `AI-2048-2-android-ai-creative-debug.apk` / `AI-2048-2-android-noai-creative-debug.apk`。
+- **未做/边界**：API34 完成完整 UI/交互；API30 只完成新双包运行语义（布局不完整）；
+  Android 8/API24、arm64/armeabi 真机与实体手机未运行。无 AI 小包仍编译
+  `AutoRunService.java` 类（共享 Java 源），但 manifest 移除了服务声明与相关权限，
+  界面也不会调用；hell 规则必需的 `AdversarialSpawner`/局面评估保留，这不是走棋 AI。
+  新建 `AutoRunService` 的编译类留在 dex 属于已知精简边界，不能宣称 APK 内完全不存在
+  该类。
+
+## 构建验证（2026-12-27，历史）
 
 ### M7 初版构建（历史记录）
 

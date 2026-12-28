@@ -551,3 +551,157 @@ entries:
     evidence_level: E2
     commit: 4ca59c2
     timestamp: "2026-12-28T18:46:39+08:00"
+  - id: EVID-051
+    requirement_id: REQ-022
+    acceptance_id: AC-022
+    task_id: TASK-013
+    test_id: TEST-037
+    command: 'node tests/creative-engine.test.mjs (79 checks PASS): 3/4/5/6 boards, slide/merge, walls/ice/wild, Fibonacci, rotate, double spawn, goals/limits/undo, 2/4/8/16 weights and bag, editor/level code, save/restore validation, 4x4 BFS and puzzle generator/stars; log evidence/phase1-creative-engine.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-052
+    requirement_id: REQ-028
+    acceptance_id: AC-028
+    task_id: TASK-013
+    test_id: TEST-040
+    command: 'node tests/creative-storage.test.mjs (20 checks PASS): versioned settings/game/collection/records, corrupted JSON fallback, clear only creative keys, standard keys untouched; log evidence/phase1-creative-storage.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-053
+    requirement_id: REQ-021
+    acceptance_id: AC-021
+    task_id: TASK-014
+    test_id: TEST-038
+    command: 'node tests/creative-structure.test.mjs (93 checks PASS), node tests/capabilities.test.mjs (9 checks PASS), Chrome CDP creative UI logs: creative-mode-smoke.log, creative-editor-smoke.log, creative-browser-smoke.log, creative-select-menu.log; 412x915 and 360x800 viewport screenshots no horizontal overflow; Android API34 noAI creative page real swipe log evidence/android-noai-creative-before-swipe.log and after-swipe.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-054
+    requirement_id: REQ-023
+    acceptance_id: AC-023
+    task_id: TASK-014
+    test_id: TEST-039
+    command: 'Chrome CDP creative-lab-smoke.log: set weights to [0,0,0,100], queue and new game use 16, switch to bag mode, preview=1, newGame confirms spawn config; log evidence/creative-lab-smoke.log; engine fixed-seed tests in EVID-051'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-055
+    requirement_id: REQ-029
+    acceptance_id: AC-029
+    task_id: TASK-015
+    test_id: TEST-041
+    command: 'scripts/desktop-package.ps1 -Output E:/MyGithubProjects/AI-2048/v 0.2.0/desktop -Weights 4x6patt.w: 874,980,176 B; shortcut target updated to v0.2.0 desktop launcher; launcher SHA256 a308231eea63edc91eee37d69c6d926d1349250d088649569c5467389ea8f862 identical to EVID-049 runtime-tested binary; host 791bd6878d24073700c58ea374d319933c13f3031c75814bd4c05848b710d85c served from package on 47921: mode nav flex, TDL websocket AI step seed12345 within 511 ms, creative page loaded 452 px board; logs desktop-package-phase1-std-ai.log, desktop-package-phase1-creative-state.log, desktop-shortcut-phase1.log. PARTIAL: user old v0.1.1 tray instance still running so new shortcut click/tray not re-run'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-056
+    requirement_id: REQ-030
+    acceptance_id: AC-030
+    task_id: TASK-016
+    test_id: TEST-042
+    command: 'scripts/android-build.ps1 -Flavor ai -TdlWeights 4x6patt-q8-b16.bin; final APK 67,111,448 B SHA256 2843402402a7e4d14ac01da385161a0214fce9c7c8b369587e0295ace588fdfe, v2 debug, package com.ai2048.workbench, 1 weight asset, 20 web assets; Android14 API34 install -r retained seed 12345, getEdition=standard-ai, nav none, AI step [2,2,4]->[2,2,4,4], channel native, no FATAL; logs android-assemble-ai-final.log, android-final-two-apks-verify.log, android-ai-flavor-final-verification.log, android-dual-final-coexistence.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-057
+    requirement_id: REQ-031
+    acceptance_id: AC-031
+    task_id: TASK-016
+    test_id: TEST-042
+    command: 'scripts/android-build.ps1 -Flavor noai; final APK 1,419,369 B SHA256 52ca25d4bcf1f0728cb304a5f3016e9928f62425433fb6a6ea455a94a4449bd3, v2 debug, package com.ai2048.workbench.noai, 0 weights, 20 web assets, 0 requested permissions; final API34 install coexists with AI package, getEdition=creative-noai, noAi=true, nav flex, AI controls none, difficulty hell retained seed12345, creative page loaded 380 px board in 412 px viewport; real swipe earlier on same hash advanced moves 0 to 1; noAI x86_64 so has no TDL/Policy/Adversarial decision symbols and only ai_unavailable stub; logs android-assemble-noai-clean.log, android-final-two-apks-verify.log, android-noai-final-verification.log, android-noai-creative-*.log, android-dual-final-coexistence.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-058
+    requirement_id: REQ-020
+    acceptance_id: AC-020
+    task_id: TASK-017
+    test_id: TEST-001
+    command: 'scripts/kit-check.ps1 -Config both: 69 first-party files clang-format PASS, clang-tidy PASS, Debug/Release each 60/60 CTest, 4 C++/CTest negatives rejected, 14 browser JS syntax PASS, bad_syntax.js rejected, 9 Node test files PASS, 20 Android web assets in sync, KIT gate PASS; logs evidence/kit-check-creative-phase1.log and .exit'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-059
+    requirement_id: REQ-029
+    acceptance_id: AC-029
+    task_id: TASK-015
+    test_id: TEST-041
+    command: "New launcher click/tray-exit regression after the user old v0.1.1 tray instance exits — NOT_RUN; old host PID 13376 and launcher PID 18220 were intentionally preserved, and the launcher is a global single instance. New package host and shortcut target were verified separately (EVID-055); launcher binary hash equals EVID-049."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-060
+    requirement_id: REQ-031
+    acceptance_id: AC-031
+    task_id: TASK-016
+    test_id: TEST-042
+    command: "Android 8/API24 emulator, arm64/armeabi physical device, real-phone and old-WebView full-layout run of the new AI/noAI packages — NOT_RUN; API34 full-layout and API30/WebView83 runtime-semantics were run separately (EVID-056/057/064), with API30 layout incomplete."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-061
+    requirement_id: REQ-024
+    acceptance_id: AC-024
+    task_id: TASK-018
+    test_id: TEST-043
+    command: "CR-001 phase 2 extra goals/turns (score, merges, timed, endless, zen, survival, limits/background semantics) — NOT_RUN; engine only has partial lower-level goal support and no complete UI/rules acceptance yet."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-062
+    requirement_id: REQ-025
+    acceptance_id: AC-025
+    task_id: TASK-019
+    test_id: TEST-044
+    command: "CR-001 phase 3 recipe ecosystem (recipe templates, strict import validation, share codes for full recipes, independent records) — NOT_RUN; phase 1 only has v8 editor/daily/level-code/collection."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-063
+    requirement_id: REQ-026
+    acceptance_id: AC-026
+    task_id: TASK-020
+    test_id: TEST-045
+    command: "CR-001 phase 3 records center and per-mode achievements — NOT_RUN; only the versioned records storage layer exists."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:05:00+08:00"
+  - id: EVID-064
+    requirement_id: REQ-031
+    acceptance_id: AC-031
+    task_id: TASK-016
+    test_id: TEST-042
+    command: "Android 11 API30 x86_64 emulator, WebView 83.0.4103.120, final v0.2.0 APKs installed together: AI package launches (getEdition=standard-ai, noCreative=true, nav none, AI controls visible); noAI package launches (getEdition=creative-noai, noAi=true, nav flex, AI controls none), manual standard seed12345 move via native C++ and creative JS newGame/move both execute, no FATAL/SyntaxError/TypeError. Layout on WebView 83 is incomplete: board-wrap height 24 px because CSS aspect-ratio is unsupported; API34 full layout remains the accepted target. Logs android-api30-ai-standard.log, android-api30-noai-standard.log, android-api30-noai-standard-semantics.log, android-api30-noai-creative.log, android-api30-noai-creative-semantics.log, screenshot android-api30-noai-creative.png"
+    exit_code: 0
+    status: PARTIAL
+    evidence_level: E4
+    commit: ce16c8a
+    timestamp: "2026-12-28T20:16:00+08:00"

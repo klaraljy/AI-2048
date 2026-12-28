@@ -265,6 +265,53 @@ JS 规则/AI；Android 权重在首次 AI 请求时懒加载（模拟器约 0.8�
   60/60 CTest、4 个负例、9 个 Web 脚本语法、5 个 Node 测试文件、13 个 Android Web
   资产均通过；日志 `evidence/kit-check-memory-desktop-final.log`。
 
+## 2026-12-28 阶段 1：标准端/创造工坊双模式
+
+代码提交 `ce16c8a`。本节记录 CR-001 阶段 1，不表示阶段 2/3 已实现。
+
+- **能力开关**：`web/js/capabilities.js` 读取 Android `AI2048Native.getEdition()`；
+  桌面无原生桥默认 AI + 创造端都可用。原生 `standard-ai` 给 `<html>` 加 `no-creative`，
+  只隐藏模式导航（主页仍保留标准 AI）；原生 `creative-noai` 加 `no-ai`，隐藏
+  `data-ai-only` 的强度/速度/AI 操作/AI 下一步/快捷键说明，规则弹窗也按能力省略 AI 段。
+  浏览器回归可用 `?edition=creative-noai|standard-ai`，但原生桥返回的版本优先，不能借
+  查询参数绕过大包限制。`tests/capabilities.test.mjs` 覆盖。
+- **标准端最小改动**：`index.html` 顶部增加一行 `.mode-nav`；“4×4 / 创造工坊”入口只在
+  允许创造端时显示。标准 core/AI/transport 路径不变；`main.js` 仅在无 AI 时短路 AI
+  快捷键/AI 操作。标准 AI 大包继续显示 AI、隐藏创造入口。
+- **创造工坊文件**：`creative.html` + `css/creative.css` 复用标准桃色变量/按钮/棋盘
+  方块外观；`creative-main.js` 装配 UI，`creative-engine.js` 是纯规则，`creative-solver.js`
+  是 4×4 BFS，`creative-storage.js` 是独立版本化存储。创造端不 import `transport.js`、
+  `main.js` 或任何 AI 模块；静态测试会拦截可选链/空值合并/`replaceChildren` 等旧
+  WebView 不支持的语法。
+- **阶段 1 可用玩法**：棋盘 3/4/5/6；经典、每日、障碍、斐波那契、双倍生成、旋转、
+  限步、万能、冰冻、自制；墙、等值/斐波那契合并、万能/冰冻、双倍生成、旋转；撤销、
+  分数/合并次数/步数、下一块 3 槽预告。编辑器可放数字/墙，至少两个数字才能开局；收藏
+  最多 8 个、关卡码含尺寸/目标/步数/棋盘。4×4 BFS 仅做谜题生成、最短解与星级参考，
+  有节点/深度预算；预算内未找到会提示“未找到≠无解”，不当作无解，也不调用走棋 AI。
+- **生成实验室**：2/4/8/16 四路非负权重归一化（不可全零），预设；独立随机与 100 张
+  均衡牌库；预告 1 或 3 槽。权重/牌库/队列/RNG 状态进入存档，撤销同步恢复。当前改动
+  权重会立即刷新后续队列而不重启本局；新局使用新权重。这是阶段 1 的明确口径，测试
+  日志见 `creative-lab-smoke.log`。
+- **独立存储**：`ai2048.creative.settings.v1`、`ai2048.creative.game.v1`、
+  `ai2048.creative.levels.v1`、`ai2048.creative.records.v1`。标准端键完全不读写；
+  创造端设置/当前局带版本和长度校验，坏 JSON/坏数组回退安全默认，历史损坏降级为空；
+  记录按模式/尺寸/权重/每日日期/关卡码等 key 分开。当前页面刷新可恢复；Android
+  创造端强停/冷启动恢复未单独做本轮运行测试。
+- **布局与输入**：真实 Chrome 在 412×915、360×800 下无横向溢出，按钮/下拉/棋盘可通过
+  键盘与鼠标操作；Android API34 noAI 小包真实 `adb input swipe` 走子成功。500px 标准
+  桌面页历史存在的 `.fx` 烟花画布横向溢出未在本轮修复（手机 412/360 不溢出）；这是
+  已知边界，不虚报为已修。
+- **验证与交付**：KIT 14 个浏览器脚本、9 个 Node 测试文件（创造引擎 79 项、存储 20 项、
+  结构 93 项、能力 9 项、Android shell 24 项等）、20 个 Android Web 资产通过。新桌面包
+  `v 0.2.0\desktop` 的 host + Chrome 已验证标准 TDL 一步（websocket）与创造页加载；
+  启动器二进制与历史实测版本相同，但用户旧托盘实例仍在运行，新快捷方式点击/托盘切换
+  未重跑（旧包保留，退出旧实例后启用）。Android 11 API30（WebView 83）上两包能力、
+  标准 C++ 走子与创造引擎 `newGame→move` 成功且无 JS 异常；但旧 WebView 缺少
+  `aspect-ratio`，棋盘高度 24 px、视觉布局不完整（见 `android-api30-noai-creative.png`）。
+
+阶段 2/3 的更多目标/回合、完整配方生态、记录中心/成就、API30 旧 WebView 完整布局与
+新包真机回归仍未完成，见 CR-001 和 TEST_PLAN。
+
 ## 已知边界
 
 - 刷新网页/重启应用会恢复最近一次成功保存的设置与当前对局，不再强制开新局；只有一个

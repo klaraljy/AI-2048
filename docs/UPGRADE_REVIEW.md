@@ -1,5 +1,11 @@
 # 2048 AI Lab 升级建议评审（2026-12-28）
 
+> **后续状态（2026-12-28）**：用户随后明确新方向并确认 CR-001：标准端冻结在 4×4 + AI，
+> 另行实现独立、无走棋 AI 的创造端与 Android 无 AI 小包，不再把“5×5/6×6 需要新 AI”
+> 作为前置条件。本文件保留为当时评审历史；当前范围/阶段/验收以
+> [CHANGE_REQUEST_001_CREATIVE_MODES.md](CHANGE_REQUEST_001_CREATIVE_MODES.md) 与
+> [ADR-003](ADR/ADR-003-creative-mode-and-editions.md) 为准。
+
 ## 1. 输入与范围
 
 - 用户问题：`2048已知问题.txt`（前 3 点为先修问题，第 4 点为玩法升级愿望）。
