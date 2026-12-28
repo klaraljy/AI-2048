@@ -64,7 +64,7 @@ export function setupSelectMenu(select) {
   };
 
   const rebuild = () => {
-    menu.replaceChildren();
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
     buttons = [];
     Array.from(select.options).forEach((option, index) => {
       const button = document.createElement('button');

@@ -93,7 +93,7 @@ export function requestTimeoutMs() {
 }
 
 export function specFor(value) {
-  return STRENGTH[value] ?? STRENGTH.standard;
+  return Object.prototype.hasOwnProperty.call(STRENGTH, value) ? STRENGTH[value] : STRENGTH.standard;
 }
 
 export const DIFFICULTY_EASY = 'easy';
@@ -133,5 +133,6 @@ export function difficultyOptions() {
 }
 
 export function difficultyLabel(value) {
-  return DIFFICULTY[value]?.label ?? DIFFICULTY[DIFFICULTY_NORMAL].label;
+  const spec = Object.prototype.hasOwnProperty.call(DIFFICULTY, value) ? DIFFICULTY[value] : null;
+  return (spec && spec.label) || DIFFICULTY[DIFFICULTY_NORMAL].label;
 }

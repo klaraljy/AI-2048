@@ -1,0 +1,100 @@
+// Android 外壳的静态回归测试（不需要 Android SDK）：
+//   - 启动器图标必须使用旧版/桌面同款的 mipmap + adaptive icon，而不是占位矢量图
+//   - 系统栏样式必须在 setContentView 之后调用，避免 Android 11 的 DecorView NPE
+//
+// 运行： node tests\android-shell.test.mjs
+
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(here, '..');
+const ANDROID_MAIN = join(ROOT, 'android', 'app', 'src', 'main');
+
+let failures = 0;
+function check(label, condition, detail = '') {
+  if (condition) {
+    console.log(`  ✓ ${label}`);
+  } else {
+    failures += 1;
+    console.error(`  ✗ ${label}${detail ? `  —— ${detail}` : ''}`);
+  }
+}
+
+function pngSize(path) {
+  const bytes = readFileSync(path);
+  const validSignature =
+    bytes.length >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes.toString('ascii', 1, 4) === 'PNG' &&
+    bytes.toString('ascii', 12, 16) === 'IHDR';
+  if (!validSignature) return null;
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+const manifest = readFileSync(join(ANDROID_MAIN, 'AndroidManifest.xml'), 'utf8');
+const activity = readFileSync(
+  join(ANDROID_MAIN, 'java', 'com', 'ai2048', 'workbench', 'MainActivity.java'),
+  'utf8'
+);
+const commentless = activity
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/\/\/.*$/gm, '');
+
+console.log('android shell 测试：');
+
+// 1. 启动器图标资源链路。
+check(
+  'Manifest 使用旧版/桌面同款 mipmap 图标',
+  /android:icon="@mipmap\/ic_launcher"/.test(manifest) &&
+    /android:roundIcon="@mipmap\/ic_launcher"/.test(manifest) &&
+    !/android:icon="@drawable\//.test(manifest)
+);
+check('占位蓝色矢量图标已删除', !existsSync(join(ANDROID_MAIN, 'res', 'drawable', 'ic_launcher.xml')));
+check('桌面 .ico 与 Android 图标生成脚本都在仓库', 
+  existsSync(join(ROOT, 'assets', 'icon', 'ai2048.ico')) &&
+  existsSync(join(ROOT, 'tools', 'make-android-icon.ps1')) &&
+  existsSync(join(ROOT, 'tools', 'make-icon.ps1'))
+);
+
+const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+for (const [name, size] of Object.entries(densities)) {
+  const legacy = join(ANDROID_MAIN, 'res', `mipmap-${name}`, 'ic_launcher.png');
+  const foreground = join(ANDROID_MAIN, 'res', `mipmap-${name}`, 'ic_launcher_foreground.png');
+  const legacySize = existsSync(legacy) ? pngSize(legacy) : null;
+  const foregroundSize = existsSync(foreground) ? pngSize(foreground) : null;
+  check(
+    `mipmap-${name} 传统/自适应前景图标尺寸正确`,
+    legacySize?.width === size &&
+      legacySize?.height === size &&
+      foregroundSize?.width === (size * 108) / 48 &&
+      foregroundSize?.height === (size * 108) / 48,
+    `legacy=${JSON.stringify(legacySize)} foreground=${JSON.stringify(foregroundSize)}`
+  );
+}
+const adaptive = join(ANDROID_MAIN, 'res', 'mipmap-anydpi-v26', 'ic_launcher.xml');
+const adaptiveXml = existsSync(adaptive) ? readFileSync(adaptive, 'utf8') : '';
+check(
+  'adaptive icon 指向同款前景和背景色',
+  adaptiveXml.includes('@color/ic_launcher_background') &&
+    adaptiveXml.includes('@mipmap/ic_launcher_foreground')
+);
+
+// 2. API 30 启动崩溃回归：必须先安装 DecorView，再读取/设置 WindowInsetsController。
+const setContentViewIndex = commentless.indexOf('setContentView(rootView);');
+const systemBarIndex = commentless.indexOf('applySystemBarStyle();');
+const systemBarCalls = (commentless.match(/applySystemBarStyle\(\);/g) || []).length;
+check(
+  'setContentView 先于 applySystemBarStyle 调用',
+  setContentViewIndex >= 0 && systemBarIndex > setContentViewIndex,
+  `setContentView=${setContentViewIndex} applySystemBarStyle=${systemBarIndex}`
+);
+check('applySystemBarStyle 只调用一次', systemBarCalls === 1, `calls=${systemBarCalls}`);
+
+console.log('');
+if (failures > 0) {
+  console.error(`android shell 测试失败：${failures} 项`);
+  process.exit(1);
+}
+console.log('android shell 测试通过');

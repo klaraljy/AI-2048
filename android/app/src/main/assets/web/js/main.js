@@ -541,8 +541,11 @@ function rulesHtml() {
   };
   const diffRows = Object.entries(DIFFICULTY)
     .map(
-      ([value, spec]) =>
-        `<tr><td>${spec.label}</td><td>${diffDesc[value] ?? '—'}</td><td>${p4[value] ?? '—'}</td></tr>`
+      ([value, spec]) => {
+        const desc = diffDesc[value] === undefined ? '—' : diffDesc[value];
+        const p4Text = p4[value] === undefined ? '—' : p4[value];
+        return `<tr><td>${spec.label}</td><td>${desc}</td><td>${p4Text}</td></tr>`;
+      }
     )
     .join('');
 
@@ -780,7 +783,7 @@ async function newGame() {
   refreshControls();
   let result;
   try {
-    result = await transport.newGame({ seed: seed ?? undefined, difficulty });
+    result = await transport.newGame({ seed: seed === null ? undefined : seed, difficulty });
   } catch (error) {
     if (epoch !== stateEpoch) return;
     actionPending = false;

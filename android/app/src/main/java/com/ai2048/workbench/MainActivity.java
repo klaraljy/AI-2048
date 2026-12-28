@@ -69,7 +69,6 @@ public final class MainActivity extends Activity {
             view.setPadding(left, top, right, bottom);
             return insets;
         });
-        applySystemBarStyle();
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -104,16 +103,18 @@ public final class MainActivity extends Activity {
             }
         });
 
+        // The Window's DecorView must exist before getInsetsController() is called.
+        // On Android 11 (API 30), calling it before setContentView() throws a NPE.
+        setContentView(rootView);
+        applySystemBarStyle();
+        rootView.requestApplyInsets();
+
         try {
             bridge = new NativeBridge(this);
             webView.addJavascriptInterface(bridge, "AI2048Native");
-            setContentView(rootView);
-            rootView.requestApplyInsets();
             webView.loadUrl(START_URL);
         } catch (Throwable error) {
             Log.e(TAG, "native engine unavailable", error);
-            setContentView(rootView);
-            rootView.requestApplyInsets();
             webView.loadDataWithBaseURL(
                     null,
                     "<!doctype html><meta charset='utf-8'>"
