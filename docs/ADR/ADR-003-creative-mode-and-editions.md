@@ -88,9 +88,12 @@ related: ../CHANGE_REQUEST_001_CREATIVE_MODES.md, ADR-002-architecture.md, ../AR
   `capabilities.js`，不把 JS 规则接回标准端。
 - 桌面：同目录单 host 服务 `index.html` 与 `creative.html`；新交付候选为
   `v 0.2.0\desktop`，旧 `v 0.1.1` 原样保留。实际启动器二进制与既有 EVID-049 相同。
-- Android：最终 AI 大包与无 AI 小包均完成构建、APK 资产/权限/符号检查、Android 14
+- Android：v0.3.0 最终 AI 大包与无 AI 小包均完成构建、APK 资产/权限/符号检查、Android 14
   API34 模拟器安装启动与核心交互；另在 Android 11 API30（WebView 83）完成两包启动、
   能力与标准/创造走子语义验证，但旧 WebView 不支持 `aspect-ratio`，视觉布局不完整；
   尚无 Android 8/API24、真机/ARM 运行证据。
-- 边界：阶段 1 只完成 CR 的 v8 玩法基线、生成实验室和编辑器/关卡工具；CR 的
-  REQ-024/025/026 等阶段 2/3 项仍未完成，本 ADR 的决策不意味着这些项已验收。
+- 边界：阶段 1 完成 CR 的 v8 玩法基线、生成实验室和编辑器/关卡工具；阶段 2/3 候选
+  实现补上分数/合并/限时/无尽/禅意/生存目标与回合、配方码/模板/导入严格校验、
+  分模式统计与 21 条成就（`b469a56`）。用户验收未签署；新桌面 launcher 点击/托盘
+  因用户 v0.2.0 实例运行未重跑；API30 仅运行语义；真机/ARM 未测。本 ADR 的状态不因
+  实现完成而自动 Approved。

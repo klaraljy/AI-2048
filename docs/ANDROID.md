@@ -115,7 +115,46 @@ AI flavor 构建时复制到 `android/app/src/ai/assets/weights/4x6patt-q8-b16.b
 `android/app/src/main/assets/web/`，删除生成目录里的旧文件，并写
 `assets/web-manifest.json`（每文件 SHA256/字节数）。`-Check` 用于 KIT gate 防漂移。
 
-## 2026-12-28 CR-001 阶段 1：双 flavor 构建与验证
+## 2026-12-28 CR-001 阶段 1–3 最终候选 v0.3.0
+
+代码提交 `b469a56`。下表两包是包含阶段 1–3 网页资产的最新候选；下方“阶段 1 历史”
+与旧单包章节保留作追溯，不应再把它们当作当前交付。
+
+| 项目 | AI 大包 | 无 AI 小包 |
+|---|---|---|
+| 构建命令 | `android-build.ps1 -Flavor ai -TdlWeights <q8.bin>` | `android-build.ps1 -Flavor noai` |
+| APK | 67,132,646 B | 1,440,567 B |
+| SHA-256 | `847542458dc960bd002bfc7917505bf60e8cbe3c382487e2e81df06544624cda` | `c2c74bed4dfa15c95c06a1c1d4ebf75e0fb62f730e411d946d6f9a1f65886bc6` |
+| 包名/标签 | `com.ai2048.workbench` / `AI-2048-2` | `com.ai2048.workbench.noai` / `AI-2048-2 玩法版` |
+| 资产 | 1 个 83,886,172 B 量化权重（APK 内 deflate 60,655,722 B）+ 20 个 Web 资产 | 0 权重 + 20 个 Web 资产 |
+| 权限 | POST_NOTIFICATIONS、FOREGROUND_SERVICE、FOREGROUND_SERVICE_SPECIAL_USE、WAKE_LOCK | **0 个**（无 INTERNET） |
+| 签名/ABI | v2 debug，arm64-v8a/armeabi-v7a/x86_64 | 同左 |
+
+- **API34 实测**（Android 14 x86_64，两包覆盖安装且并存）：AI 旧 seed 12345 保留、
+  `getEdition=standard-ai`、模式导航隐藏、AI 控件显示、native AI 一步
+  `[2,2,4]→[2,2,4,4]`；noAI 创造页显示 6 个操作、14 种模式、10 个配方模板、21 条
+  成就，限时模式 120s 计时实际推进，标准端无 AI 控件；两包均无 FATAL。
+- **API30 实测**（Android 11 x86_64，WebView 83.0.4103.120）：两包启动/能力正确；
+  noAI 创造页 6 操作/14 模式/10 模板/21 成就均渲染，限时 elapsed 推进、C1. 导出成功，
+  recipes/records modal 可打开，无 FATAL/SyntaxError/TypeError；AI 包仍
+  `standard-ai`/隐藏创造入口。旧 WebView 的棋盘容器仍为 24 px 高（不支持
+  `aspect-ratio`），视觉布局不完整的既有边界未改变；完整 UI 以 API34 为准。
+- **静态检查**：`aapt2`/`apksigner` 通过，v2 debug，三 ABI、无 INTERNET；noAI zip
+  0 权重、20 Web 资产、0 权限；x86_64 so 仅有 `ai_unavailable` 标记，无 TDL/Policy/
+  Adversarial 等决策字符串；AI 包 1 权重（60,655,722 B deflate）+ 20 Web 资产。
+- **日志**：`android-assemble-phase3-final.log`、`android-phase3-two-apks-verify.log`、
+  `android-phase3-ai-final.log`、`android-phase3-noai-standard.log`、
+  `android-phase3-noai-creative.log`、`android-phase3-noai-symbols.log`、
+  `android-phase3-api30-noai-standard.log`、`android-phase3-api30-noai-creative.log`、
+  `android-phase3-api30-ai-standard.log`、截图 `android-phase3-noai-creative.png`。
+- **交付副本**：`E:\MyGithubProjects\AI-2048\v 0.3.0\AI-2048-2-ai-debug.apk`、
+  `AI-2048-2-noai-play-debug.apk`；evidence 备份
+  `AI-2048-2-android-ai-phase3-debug.apk` / `AI-2048-2-android-noai-phase3-debug.apk`。
+- **未做/边界**：Android 8/API24、arm64/armeabi 真机/实体手机未运行；API30 只验
+  运行语义，完整布局不成立；无 AI 小包仍编译 AutoRunService 类但 manifest 移除服务和
+  权限，界面不调用；hell 规则必需的 spawner/评估保留，不是走棋 AI。
+
+## 2026-12-28 CR-001 阶段 1：双 flavor 构建与验证（历史）
 
 代码提交 `ce16c8a`。下面两包是阶段 1 最终候选；历史章节记录的是 v0.1.1 的旧单包，
 不应再把 `apk/debug/app-debug.apk` 当作当前交付。

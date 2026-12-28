@@ -1,7 +1,7 @@
 ---
 id: AI2048-2-TEST-PLAN
-version: 0.9.0
-status: Draft — S5 candidate, awaiting user approval; CR-001 阶段 1（创造工坊/双 Android flavor/桌面单包候选）已追加，阶段 2/3 未验收
+version: 1.0.0
+status: Draft — S5 candidate, awaiting user approval; CR-001 阶段 1–3 实现候选与最终 KIT/双 APK/桌面 v0.3.0 已验证，分阶段验收由用户确认
 owner: klaraljy
 stage: S5
 last_verified: 2026-12-28
@@ -13,15 +13,14 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 ## 1. Scope
 
 - Functional requirements: REQ-001..REQ-007、REQ-009..REQ-011（REQ-008 是 COULD，单独记录）。
-- CR-001 新增范围：REQ-020..REQ-033。阶段 1 只覆盖 v8 玩法基线、生成实验室、编辑器/
-  关卡工具、双端无 AI 能力与交付骨架；REQ-024/025（配方生态）/026 仍属阶段 2/3，
-  不得据本文件旧行或候选结果宣称已完成。
+- CR-001 新增范围：REQ-020..REQ-033。阶段 1 覆盖 v8 玩法基线、生成实验室、编辑器/
+  关卡工具、双端无 AI 能力与交付骨架；阶段 2/3 候选实现补充目标/回合、计时语义、
+  配方生态、统计中心与分模式成就。结果仍是**候选**，不自行写成用户验收 Approved。
 - Non-functional requirements: NFR-01..NFR-12 中已有证据的部分；离线/本地规则单一来源、
   确定性、资源/延迟、数据保护、文档可追。
 - Out of scope: 未实现的 EGTB 表（REQ-008 可选）、Android 真机 adb 日志采集（本轮用
   API 24/28/30/34/35 x86_64 模拟器）、1000 局/400k SHOULD 冲刺、5/6-ply TDL。
-- Out of scope (this change): CR-001 阶段 2/3（更多目标/回合、完整配方生态、
-  记录中心/成就）尚未实现；7×7/8×8、额外特殊块、自定义合并规则不做；桌面仍用
+- Out of scope (this change): CR-001 已明确排除的 7×7/8×8、额外特殊块、自定义合并规则不做；桌面仍用
   默认浏览器承载，不做内嵌 Electron/Tauri 窗口。历史 `UPGRADE_REVIEW.md` 的
   “只评审”结论已被 CR-001 的新方向取代，保留作评审历史。
 - Risks: 无 Android 真机；模拟器以 `-no-audio` 运行（可听声音未验证），旧系统自带
@@ -105,10 +104,10 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | TEST-040 | CR-001 REQ-028 / REQ-033（独立存储） | `localStorage` 内存/真实浏览器；标准端旧键存在 | `node tests/creative-storage.test.mjs`；Chrome 刷新；Android 强停后重开（继承旧版机制） | 20 项检查通过：设置/对局/收藏/记录版本化、损坏 JSON 回退、显式清空只动创造端键、标准端键不被改写；真实 Chrome 刷新恢复；旧标准存档键保持 | E2/E3 | PASS（Node + Chrome；Android 创造端强停恢复未单独测） | EVID-052 / EVID-053 |
 | TEST-041 | CR-001 REQ-020 / REQ-021 / REQ-029 / AC-029（桌面单包候选） | `v 0.2.0\desktop`（完整 4x6patt.w）+ 新快捷方式；旧 v0.1.1 实例仍在托盘 | 从新包直接启动 host + Chrome 检查两页/TDL 一步；核对快捷方式目标、启动器/host 哈希与 EVID-049 | 新包 874,980,176 B；快捷方式指向新包；host 标准页 TDL/websocket 约 0.5 s 走子；创造页 HTTP 加载、棋盘正常；启动器 SHA-256 与 EVID-049 完全一致（运行机制沿用），但**旧托盘实例未退出，新快捷方式点击/托盘未重跑** | E3/E4 | PARTIAL（包内 host/页面/交付完整；实际新启动器点击切换待旧实例退出后补验） | EVID-055 |
 | TEST-042 | CR-001 REQ-027 / REQ-030 / REQ-031 / AC-027 / AC-030 / AC-031（Android 双包） | 最终 AI 大包与 noAI 小包；Android 14 API34 与 Android 11 API30（WebView 83）x86_64 模拟器 | 两包并存安装启动；`aapt2`/`apksigner`/zip 条目/`llvm-nm`/`llvm-strings`；DevTools 能力检查与真实触摸；AI 一步；API30 标准与创造引擎运行语义 | AI 包 67,111,448 B（权重 1、Web 20）保留旧 seed 12345、导航隐藏、native AI 走子；noAI 1,419,369 B（权重 0、Web 20、0 敏感权限）标准端无 AI、四档难度保留、创造端加载/滑动；两包包名不同可共存；noAI 无决策符号；无 INTERNET；API30 两包启动、能力正确、标准/创造走子成功且无 FATAL/SyntaxError，但旧 WebView CSS `aspect-ratio` 缺失导致棋盘 24 px 高、布局不完整 | E3/E4 | PASS（API34 完整 UI；API30 仅运行语义/布局不完整；Android 8/真机/ARM 未测） | EVID-056 / EVID-057 / EVID-064 |
-| TEST-043 | CR-001 REQ-024 / AC-024（更多目标与回合） | 阶段 2 | 预计节点：分数/合并/限时/无尽/禅意/生存/时间限制/后台恢复语义 | 未实现（引擎仅有部分底层；无 UI 与完整规则验证） | E0 | NOT_RUN（阶段 2） | — |
-| TEST-044 | CR-001 REQ-025 / AC-025（配方生态） | 阶段 3 | 预计节点：配方编辑/分享/模板/导入校验/独立记录 | 未实现（阶段 1 已有编辑器/每日/关卡码/收藏，不能代替配方生态） | E0 | NOT_RUN（阶段 3） | — |
-| TEST-045 | CR-001 REQ-026 / AC-026（记录中心/成就） | 阶段 3 | 预计节点：分模式统计/胜率/最高分/步数/成就/损坏回退 | 未实现（仅记录底层存储与单元测试） | E0 | NOT_RUN（阶段 3） | — |
-| TEST-046 | CR-001 AC-032 / AC-033（阶段 4 全量与交付） | 阶段 4 | 阶段 2/3 完成后的全量 KIT、旧 WebView/真机回归、最终桌面包/双 APK | 阶段 1 已完成一次全量 KIT 和 Android14/桌面候选验证；阶段 4 终验依赖阶段 2/3，未运行完整最终矩阵 | E0 | NOT_RUN（阶段 4；阶段 1 候选结果见 TEST-037..042） | EVID-058 |
+| TEST-043 | CR-001 REQ-024 / AC-024（更多目标与回合） | 阶段 2 代码；引擎/存储 Node；Chrome；最终 Android 双包 | `creative-engine.test.mjs` 121 项；Chrome 新目标/四模式/计时/生存/禅意引擎；API34/API30 页面运行 | 分数/合并次数/合成/存活/无目标可选；限时 120s 计时、隐藏暂停、刷新续计、达标暂停、继续恢复、超时定格且不可撤销；生存每 20 步升级且第 20 步触发；禅意无路可走自动清盘并保留累计；旧存档/设置兼容 | E2/E3/E4 | PASS（候选；用户验收待签；API30 仅运行语义/布局不完整） | EVID-065 / EVID-069 |
+| TEST-044 | CR-001 REQ-025 / AC-025（配方生态） | 阶段 1/3 代码；Node 引擎/存储；Chrome；Android WebView | 配方码往返/未知字段/长度/种子/配置负例；10 模板；Chrome 模板/保存/分享/导入/坏码/每日拒绝/刷新持久 | C1. 码只含 v/config/seed、UTF-8、固定种子重放一致；10 模板可解码覆盖目标/回合/尺寸；保存≤24；非法输入拒绝且不替换当前局；每日/自制不走配方码；关卡码/每日挑战/收藏仍保留 | E2/E3/E4 | PASS（候选） | EVID-066 / EVID-069 |
+| TEST-045 | CR-001 REQ-026 / AC-026（记录中心/成就） | 阶段 3 代码；Node 存储；Chrome；Android WebView | token 去重/胜利一次/按模式成就/旧记录兼容/清空；Chrome 编辑关通关/记录中心/清空/刷新 | 同一 token 刷新不重复计局/胜利；按模式/尺寸/规则 key 分组显示次数/胜率/最高分/最大数字/总步数/最快达标/最快用时；21 条成就每条有显式 mode 范围；经典/禅意互不解锁；清空只删记录，不影响标准端/关卡/配方 | E2/E3/E4 | PASS（候选；真机未测） | EVID-067 / EVID-069 |
+| TEST-046 | CR-001 AC-032 / AC-033（阶段 4 全量与交付） | 阶段 4 | 最终全量 KIT、Android API34/API30 双包、桌面 v0.3.0 包/快捷方式、保留回滚包 | KIT 69 首方文件/60+60 CTest/14 脚本/9 Node 文件/20 Web 资产通过；API34 双包完整运行+AI native step；API30 运行语义（布局不完整）；v0.3.0 桌面直接 host 双模式通过，快捷方式已指向新包；旧 v0.1.1/v0.2.0 保留；新启动器实际点击/托盘因用户 v0.2.0 实例运行未重跑，真机/ARM 未测 | E2/E3/E4 | PASS（候选最终交付；用户验收/新启动器切换/真机待补） | EVID-068 / EVID-069 / EVID-070 / EVID-071 |
 
 ## 5. Failure / Cancellation / Recovery
 
@@ -135,6 +134,9 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | Android AI 大包（v0.2.0 阶段 1） | 标准 4×4 + 现有 AI | 是 | E3 构建/签名/资产/权重检查 + E4 API34 覆盖安装旧 seed 保留/无 FATAL/能力隐藏创造入口/native AI 一步；API30 启动/能力语义通过但布局不完整 | 无 Android 8/API24、真机/ARM；API30 旧 WebView 只做运行语义验证；创造端只藏入口，资产仍在包内（用户要求大包继续标准 AI） |
 | Android 无 AI 小包（v0.2.0 阶段 1） | 标准 4×4 去 AI + 创造工坊 | 是（debug 签名） | E3 构建/签名/无权重/无 AI 决策符号/0 敏感权限 + E4 与 AI 包并存/标准四档/隐藏 AI/创造页加载与真实触摸；API30 标准/创造走子语义通过但布局不完整 | 无 Android 8/API24、arm64/armeabi 真机；旧 WebView `aspect-ratio` 不支持导致棋盘 24 px 高；hell 规则必需 spawner/评估保留；AutoRunService Java 类仍编译但 manifest 移除服务与权限 |
 | Windows 桌面包（v0.2.0 阶段 1） | 标准 + 创造，同一包 | 是 | E3 打包 874,980,176 B/直接 host 两页与 TDL 走子/快捷方式目标；同一启动器二进制 EVID-049 运行证据 | 用户旧 v0.1.1 托盘实例仍在运行，新快捷方式点击/托盘未重跑；需旧实例退出后切换；仍为默认浏览器承载 |
+| Android AI 大包（v0.3.0 阶段 1–3） | 标准 4×4 + 现有 AI | 是（debug 签名） | E3 67,132,646 B / SHA256 `84754245…24cda`；1 权重 + 20 Web 资产；API34 能力/旧数据/native AI step；API30 启动/能力语义 | 无 Android 8/真机/ARM；API30 旧 WebView 布局不完整；大包的创造入口仍隐藏 |
+| Android 无 AI 小包（v0.3.0 阶段 1–3） | 标准 4×4 去 AI + 创造工坊（含阶段 2/3） | 是（debug 签名） | E3 1,440,567 B / SHA256 `c2c74bed…86bc6`；0 权重/0 权限/无决策符号 + 20 Web 资产；API34 新 6 操作、14 模式、10 模板、21 成就、计时；API30 运行语义 | 无 Android 8/arm64 真机；旧 WebView 棋盘高度 24 px、布局不完整；hell spawner/评估保留 |
+| Windows 桌面包（v0.3.0 阶段 1–3） | 标准 + 创造（含阶段 2/3），同一包 | 是 | E3 875,036,700 B/直接 host 新功能、10 模板/21 成就、标准 TDL 一步；快捷方式指向 v0.3.0；启动器/host 哈希与历史一致 | 用户 v0.2.0 托盘实例仍运行，新快捷方式点击/托盘未重跑；需退出旧实例后切换；仍为默认浏览器承载 |
 
 ## 7. Red Checks
 
@@ -199,14 +201,14 @@ S3/S5 结论，也不把阶段 1 自批准。
 | REQ-021 | PASS（候选，桌面运行现场切换见 AC-029） | 桃色 UI、同一 host 两页；Chrome 412/360 无横向溢出；桌面 host 新包实测；EVID-053/055 |
 | REQ-022 | PASS（候选） | v8 基线模式/棋盘/编辑器/收藏/关卡码/BFS/星级，79 项引擎与 93 项结构检查、Chrome/Android 交互；EVID-051/053/057 |
 | REQ-023 | PASS（候选） | 2/4/8/16 权重、预设、预告 1/3、均衡牌库、固定种子/新局/刷新；EVID-051/054 |
-| REQ-024 | NOT_RUN（阶段 2） | 分数/合并/限时/无尽/禅意/生存目标与回合未完成 |
-| REQ-025 | PARTIAL（阶段 1 部分） | 编辑器/每日/关卡码/收藏已做；完整配方生态待阶段 3 |
-| REQ-026 | NOT_RUN（阶段 3） | 只有记录底层存储；统计中心/成就待阶段 3 |
+| REQ-024 | PASS（阶段 2 候选） | 分数/合并/限时/无尽/禅意/生存模式与时间/生存语义已实现并测试；EVID-065/069 |
+| REQ-025 | PASS（阶段 1/3 候选） | 编辑器/每日/关卡码/收藏 + C1. 配方码/模板/保存/严格导入；EVID-066/069 |
+| REQ-026 | PASS（阶段 3 候选） | 分模式统计、token 去重、21 条分模式成就、清空/旧记录兼容；EVID-067/069 |
 | REQ-027 | PASS（候选） | 创造页无 AI 控件；noAI APK 无权重/决策符号；BFS 有预算与提示；EVID-053/057 |
 | REQ-028 | PASS（候选，Node/Chrome；Android 创造端强停未单独测） | 独立键/版本化/坏档回退/标准键不动；EVID-052/053 |
-| REQ-029 | PARTIAL（候选） | 新包/快捷方式目标/同 host 已验；旧托盘实例仍在，启动器点击/托盘待退出后补验；EVID-055 |
+| REQ-029 | PARTIAL（候选） | v0.3.0 新包/快捷方式目标/直接 host 已验；用户 v0.2.0 托盘实例仍在，启动器点击/托盘待退出后补验；EVID-070/071 |
 | REQ-030 | PASS（候选，API34） | 最终 AI 大包数据保留/导航隐藏/native AI；EVID-056 |
-| REQ-031 | PASS（候选；API34 完整 UI + API30 运行语义，旧 WebView 布局不完整，真机/ARM 未测） | 两包并存/权限/资产/符号/真实触摸/API30 走子；EVID-057/064 |
+| REQ-031 | PASS（候选；API34 完整 UI + API30 运行语义，旧 WebView 布局不完整，真机/ARM 未测） | 两包并存/权限/资产/符号/真实触摸/API30 走子；EVID-057/064/069 |
 | REQ-032 | PASS（候选） | 原始参考文件只读且哈希不变，实现不依赖 13KB；CR-001 附录 |
 | REQ-033 | PASS（候选） | 标准旧键保留、创造键独立、v0.1.1 APK/桌面包保留；EVID-052/055 |
 

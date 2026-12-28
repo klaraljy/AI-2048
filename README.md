@@ -41,14 +41,15 @@
 
 ## 当前版本
 
-> **2026-12-28 新方向：CR-001 阶段 1（候选验收）**。标准端冻结在现有 4×4 + AI；
+> **2026-12-28 新方向：CR-001 阶段 1–3 实现候选（待用户分阶段验收）**。标准端冻结在现有 4×4 + AI；
 > 新增独立桃色 UI 的“创造工坊”，基线为 v8 全部玩法，并加入 2/4/8/16 生成权重、
-> 均衡牌库、3/4/5/6 棋盘、编辑器/关卡码/4×4 BFS 谜题生成与星级；创造端不调用、
-> 不打包任何走棋 AI。Windows 同一包包含两端；Android 保留 AI 大包，新增可并存的
+> 均衡牌库、3/4/5/6 棋盘、编辑器/关卡码/4×4 BFS 谜题生成与星级；阶段 2/3 又加入
+> 分数/合并/限时/无尽/禅意/生存目标与回合、配方码/模板/严格导入、分模式统计与成就。
+> 创造端不调用、不打包任何走棋 AI。Windows 同一包包含两端；Android 保留 AI 大包，新增可并存的
 > 无 AI 小包。完整需求和阶段边界记录在
 > [docs/CHANGE_REQUEST_001_CREATIVE_MODES.md](docs/CHANGE_REQUEST_001_CREATIVE_MODES.md)
 > 与 [docs/ADR/ADR-003-creative-mode-and-editions.md](docs/ADR/ADR-003-creative-mode-and-editions.md)，
-> 当前为 Draft，待用户分阶段验收。
+> 当前为 Draft，仍待用户分阶段验收；阶段结果与限制见 CR-001 第 10 节。
 
 - **标准端核心与规则**：`src/core` 仍是唯一 4×4 移动、合并、计分、随机生成和 hell 对抗
   生成实现；Windows host、CLI、基准、协议和 Android AI 包共用同一套 C++ 代码。创造
@@ -67,12 +68,14 @@
 - **网页端/双模式**：标准页保留用户原版 UI 的桃色背景、字体、方块动画、烟花和音效；
   顶部新增“4×4 / 创造工坊”模式导航，由 `web/js/capabilities.js` 按桌面/Android
   flavor 显示。创造页复用桃色色板，提供经典、每日、障碍、斐波那契、双倍、旋转、
-  限步、万能、冰冻、自制等 v8 模式，生成实验室、编辑器、收藏、关卡码、BFS 谜题
-  生成/最短解/星级；**没有 AI 按钮、提示或自动演示**。桌面与 Android 创造页共用同一
+  限步、万能、冰冻、自制等 v8 模式，以及限时、无尽、禅意、生存；目标可选合成、
+  分数、合并次数、存活步数或不设目标。还有生成实验室、编辑器、收藏、关卡码、
+  BFS 谜题生成/最短解/星级、10 个配方模板/配方码/收藏、按模式统计和 21 条成就；
+  **没有 AI 按钮、提示或自动演示**。桌面与 Android 创造页共用同一
   份纯 JS 资产。
 - **标准端记忆与续玩**：难度/强度/速度保存在 `ai2048.settings.v1`；当前对局只保存种子、
   难度和有效移动序列到 `ai2048.game.v1`，由 C++ `GameSession` 重放。创造端使用独立的
-  `ai2048.creative.settings.v1`、`game.v1`、`levels.v1`、`records.v1` 键，保存设置、
+  `ai2048.creative.settings.v1`、`game.v1`、`levels.v1`、`records.v1`、`recipes.v1` 键，保存设置、
   当前局、撤销历史、队列/牌库/随机状态和编辑器状态；刷新/隐藏会保存，坏档安全回退，
   不改写标准端旧键。
 - **Android AI 大包**：`com.ai2048.workbench`，标签“AI-2048-2”，标准/四档难度/现有 AI
@@ -87,8 +90,8 @@
   `ai_unavailable`。移除后台服务的通知/前台服务/唤醒权限和 AutoRunService。
 - **Windows 桌面启动**：`AI-2048-2.exe` 是 Win32 GUI 启动器，不显示命令行窗口；隐藏
   启动 `ai2048-host.exe`，等待本机端口后用默认浏览器打开游戏，并留在托盘提供“打开/退出”。
-  候选包位于 `E:\MyGithubProjects\AI-2048\v 0.2.0\desktop`，含完整 805 MB 权重、旧标准
-  页与创造页；桌面快捷方式已指向新包。**旧 v0.1.1 托盘实例仍在运行**，启动器为全局
+  最新候选包位于 `E:\MyGithubProjects\AI-2048\v 0.3.0\desktop`，含完整 805 MB 权重、旧标准
+  页与创造页；桌面快捷方式已指向新包。**用户 v0.2.0 托盘实例仍在运行**，启动器为全局
   单实例，请先从旧托盘退出后再双击新快捷方式；旧包完整保留可回滚。
 - **工程门禁**：`scripts/kit-check.ps1 -Config both` 同时检查 C++ 格式/静态分析/构建/
   CTest，以及前端 JS 语法、Node 单测、语法负例和 Android Web 资产同步。当前 69 个首方
@@ -97,32 +100,36 @@
 
 ## 验证与证据
 
-- 当前本地 KIT（CR-001 阶段 1 代码 `ce16c8a`）：Debug/Release 各 **60/60 CTest**，69 个
+- 当前本地 KIT（CR-001 阶段 1–3 最终候选代码 `b469a56`）：Debug/Release 各 **60/60 CTest**，69 个
   首方文件通过 clang-format，首方 C++ clang-tidy 通过（Win32 启动器只跳过 tidy），
   4 个 C++/CTest 负例、14 个浏览器 JS 语法、1 个 JS 语法负例、9 个前端 Node 测试文件
   通过；Android Web 资产 20 个同步一致。日志
-  `evidence/kit-check-creative-phase1.log`（当前证据在项目缓存 `_tmp/AI-2048-2/evidence`）。
-- 创造工坊专项：`creative-engine.test.mjs` 79 项、`creative-storage.test.mjs` 20 项、
-  `creative-structure.test.mjs` 93 项、`capabilities.test.mjs` 9 项、扩展后的
+  `evidence/kit-check-creative-phase3-final.log`（当前证据在项目缓存 `_tmp/AI-2048-2/evidence`）。
+- 创造工坊专项：`creative-engine.test.mjs` 121 项、`creative-storage.test.mjs` 34 项、
+  `creative-structure.test.mjs` 121 项、`capabilities.test.mjs` 9 项、扩展后的
   `android-shell.test.mjs` 24 项检查全部通过；Chrome 真实页面跑通模式切换、编辑/收藏/
-  关卡码、BFS 谜题生成、2/4/8/16 权重/均衡牌库/预告、刷新恢复和 412/360 px 手机宽度。
-  日志 `evidence/phase1-creative-engine.log`、`creative-*.log`、`standard-noai-*.png`。
-- **Android 阶段 1 最终候选**（API34 x86_64 模拟器，旧数据 seed 12345 保留）：
-  - AI 大包 **67,111,448 B / SHA256 `2843402402a7e4d14ac01da385161a0214fce9c7c8b369587e0295ace588fdfe`**：
+  关卡码、BFS 谜题生成、2/4/8/16 权重/均衡牌库/预告、刷新恢复和 412/360 px 手机宽度；
+  也跑通新目标、限时计时/隐藏暂停/达标暂停/继续/超时、生存压力、禅意自动清盘、配方码
+  模板/保存/导入/坏码拒绝、分模式记录与成就、清空记录。
+  日志 `evidence/phase3-*.log`、`stage2-*.log`、`stage3-*.log`。
+- **Android v0.3.0 最终候选**（API34 x86_64 完整 UI + API30 WebView 83 运行语义，旧数据 seed 12345 保留）：
+  - AI 大包 **67,132,646 B / SHA256 `847542458dc960bd002bfc7917505bf60e8cbe3c382487e2e81df06544624cda`**：
     1 个权重、20 个 Web 资产；`getEdition=standard-ai`、模式导航隐藏、AI 控件显示，
-    native AI 一步实际走子。
-  - 无 AI 小包 **1,419,369 B / SHA256 `52ca25d4bcf1f0728cb304a5f3016e9928f62425433fb6a6ea455a94a4449bd3`**：
+    API34 native AI 一步实际走子，旧 seed 保留。
+  - 无 AI 小包 **1,440,567 B / SHA256 `c2c74bed4dfa15c95c06a1c1d4ebf75e0fb62f730e411d946d6f9a1f65886bc6`**：
     0 权重、20 个 Web 资产、0 敏感权限；`getEdition=creative-noai`、无 AI 控件、四档
-    难度仍在；创造页加载成功并完成真实触摸走子。两包包名不同、可同时安装；noAI 的
-    `libai2048_jni.so` 无 TDL/Policy/Adversarial 决策符号，仅保留规则必需 spawner/评估
-    和 `ai_unavailable` stub。
-  交付副本在 `v 0.2.0\AI-2048-2-ai-debug.apk` 与 `v 0.2.0\AI-2048-2-noai-play-debug.apk`，
+    难度仍在。API34 创造页有 6 个操作/14 模式/10 配方模板/21 成就，限时计时实际推进；
+    API30 上同样的新模式/计时/配方模板/记录界面可运行，无 JS 错误，但旧 WebView 不支持
+    `aspect-ratio`，棋盘容器仍只有 24 px 高（既有布局限制）。两包包名不同、可同时安装；
+    noAI 的 `libai2048_jni.so` 无 TDL/Policy/Adversarial 决策符号，仅保留规则必需
+    spawner/评估和 `ai_unavailable` stub。
+  交付副本在 `v 0.3.0\AI-2048-2-ai-debug.apk` 与 `v 0.3.0\AI-2048-2-noai-play-debug.apk`，
   备份在 evidence；两包均为 v2 debug 签名、三 ABI、无 INTERNET。
-- **Windows 阶段 1 候选**：`v 0.2.0\desktop` 共 874,980,176 B；快捷方式
+- **Windows v0.3.0 候选**：`v 0.3.0\desktop` 共 875,036,700 B；快捷方式
   `AI-2048-2.lnk` 已指向新包。直接从新包启动 host + Chrome 验证标准页 TDL/websocket
-  一步走子（seed 12345，约 0.5 秒）和创造页加载；启动器二进制
-  `a308231e…` 与被 EVID-049 实测的启动器逐字节相同。因用户旧实例仍在运行，**新快捷
-  方式点击/托盘切换尚未重跑**，需旧托盘退出后补验。
+  一步走子（seed 12345）和创造页新功能（6 操作/10 模板/限时计时/21 成就）；启动器
+  `a308231e…` 与 host `791bd687…` 均与既有运行证据一致。因用户 v0.2.0 实例仍在运行，
+  **新快捷方式点击/托盘切换尚未重跑**，需旧托盘退出后补验。
 - Android TDL 量化权重历史基准：83,886,172 B 的 int8 block16 资产；标准/简单/困难
   100 局均分分别 **380,151 / 411,120 / 189,152**（桌面原权重 393k / 449k / 194k）。
   Android standard 2-ply seed 12345 整局 **333,968**，与桌面同打包资产逐局一致；本轮
@@ -134,21 +141,22 @@
 - 历史 Windows 桌面包 `v 0.1.1\desktop`（874,846,198 B）曾完成启动器/托盘退出/单实例
   实测；新候选启动器二进制与其 SHA-256 相同，历史日志
   `evidence/desktop-package-final.log`、`desktop-launcher-final.log`。新包 host/页面/快捷
-  方式目标验证日志为 `desktop-package-phase1-*.log`、`desktop-shortcut-phase1.log`。
+  方式目标验证日志为 `desktop-package-phase3-*.log`、`desktop-shortcut-phase3.log`、
+  `desktop-package-phase1-*.log`、`desktop-shortcut-phase1.log`。
 - 桌面/Android 交互由真实 Chrome 鼠标/键盘事件、真实 Android 模拟器 `adb input tap`
   和 WebView DevTools 验证；完整日志、测试截图与 APK 备份在项目缓存目录
   `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence`（不入 Git）。README 的界面预览图在
   `docs/images/`。
 - 测试清单与证据编号见 [docs/TEST_PLAN.md](docs/TEST_PLAN.md) 和
   [docs/EVIDENCE_LEDGER.yaml](docs/EVIDENCE_LEDGER.yaml)。
-- **未完成/边界（必须随阶段 1 候选一起看）**：S4/S5 旧范围与 CR-001 阶段 1 均未获
-  用户最终验收；阶段 2（分数/合并/限时/无尽/禅意/生存目标、时间/后台语义）和阶段 3
-  （完整配方生态、统计中心/成就）**尚未实现**，见 CR-001。Android 新 AI/noAI 包在
+- **未完成/边界（必须随阶段 1–3 候选一起看）**：S4/S5 旧范围与 CR-001 均未获
+  用户最终验收。阶段 1–3 的功能与候选验证已完成（详见 CR-001 第 10 节），但阶段
+  验收仍待用户确认。Android 新 AI/noAI 包在
   API34 x86_64 模拟器完成完整 UI/交互；另在 API30（WebView 83）完成启动/能力/标准
   与创造走子的运行语义验证，但旧 WebView 不支持 `aspect-ratio`，棋盘容器仅 24 px 高、
   视觉布局不完整（历史已知旧 WebView CSS 限制，建议更新系统 WebView）。尚无 Android
-  8/API24、arm64/armeabi 真机或实体手机证据。Windows 桌面仍是“托盘启动器 + 默认浏览器”，不是独立内嵌窗口；旧
-  v0.1.1 托盘未退出时新快捷方式会先打开旧实例；标准端一个活动存档槽意味着新开一局
+  8/API24、arm64/armeabi 真机或实体手机证据。Windows 桌面仍是“托盘启动器 + 默认浏览器”，不是独立内嵌窗口；用户
+  v0.2.0 托盘未退出时新快捷方式会先打开旧实例；标准端一个活动存档槽意味着新开一局
   会替换上一局。Android 后台自动演示依赖前台服务、通知权限与系统省电策略，force-stop
   后只恢复最后成功存档并暂停；标准 TDL 量化权重分数接近桌面但非逐局完全相等，
   APK 约 67 MB、内存约 268 MB，标准“最强”=4-ply、首步约 0.25–0.30 秒；1000 局
@@ -178,14 +186,14 @@
 & '.\scripts\kit-check.ps1' -Config both
 
 # Windows 桌面（推荐）：双击交付包中的 AI-2048-2.exe
-# 阶段 1 候选：E:\MyGithubProjects\AI-2048\v 0.2.0\desktop\AI-2048-2.exe
-# 先退出仍在托盘的旧 v0.1.1 实例；启动器全局单实例
+# 阶段 1–3 候选：E:\MyGithubProjects\AI-2048\v 0.3.0\desktop\AI-2048-2.exe
+# 先退出仍在托盘的旧 v0.2.0 实例；启动器全局单实例
 # 安装/更新快捷方式（指向带图标的 GUI exe）
 & '.\tools\install-shortcut-ai2048-2.ps1' `
-  -Launcher 'E:\MyGithubProjects\AI-2048\v 0.2.0\desktop\AI-2048-2.exe'
+  -Launcher 'E:\MyGithubProjects\AI-2048\v 0.3.0\desktop\AI-2048-2.exe'
 
 # 从源码构建交付包（可替换为 packed 权重）
-& '.\scripts\desktop-package.ps1' -Output 'E:\MyGithubProjects\AI-2048\v 0.2.0\desktop' `
+& '.\scripts\desktop-package.ps1' -Output 'E:\MyGithubProjects\AI-2048\v 0.3.0\desktop' `
   -Weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w'
 
 # 开发机直接启动 host + 默认浏览器（会打开命令行）

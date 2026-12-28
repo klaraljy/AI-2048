@@ -705,3 +705,80 @@ entries:
     evidence_level: E4
     commit: ce16c8a
     timestamp: "2026-12-28T20:16:00+08:00"
+  - id: EVID-065
+    requirement_id: REQ-024
+    acceptance_id: AC-024
+    task_id: TASK-018
+    test_id: TEST-043
+    command: 'Stage 2: node tests/creative-engine.test.mjs 121 checks PASS including timed advanceClock/limit/pause/undo, zen auto-clear, survival tier weights, score/merge/survival/none goals, legacy save, recipe roundtrip; Chrome logs stage2-timed-timer.log, stage2-timer-hidden-before/after.log (2s hidden did not increase elapsed), stage2-timed-reload-before/after.log (elapsed and runToken preserved), stage2-timed-expiry-ui.log (time-up overlay, no undo), stage2-timer-paused-on-win.log, stage2-timer-resume-continue.log, stage2-survival-pressure-ui.log (20 moves, Lv2), stage2-score-win-ui.log, stage2-merge-goal-ui.log, stage2-new-modes-ui.log; final APK API34/API30 runtime in EVID-069'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-066
+    requirement_id: REQ-025
+    acceptance_id: AC-025
+    task_id: TASK-019
+    test_id: TEST-044
+    command: 'Stage 3 recipe ecology: node tests/creative-engine.test.mjs PASS (C1. UTF-8 codec, payload only v/config/seed, fixed-seed replay, invalid prefix/length/chars/base64/version/unknown field/config/seed rejected, editor/daily excluded, 10 templates decode and cover goals/modes/sizes); node tests/creative-storage.test.mjs 34 checks PASS (recipe limit 24, bad entries filtered, bad JSON fallback, clear all removes recipe key); Chrome stage3-recipe-template-ui.log, stage3-recipe-save-share.log, stage3-recipe-import-ui.log, stage3-recipe-invalid-daily.log, stage3-recipe-records-reload.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-067
+    requirement_id: REQ-026
+    acceptance_id: AC-026
+    task_id: TASK-020
+    test_id: TEST-045
+    command: 'Stage 3 records/achievements: node tests/creative-storage.test.mjs 34 checks PASS (per-run token dedupe, plays/wins/bestMoves/maxTile/totalMoves, classic and zen achievements isolated by mode, 21 definitions all carry explicit modes, persisted entries/runs, old best-score entry compatibility, clear only records); Chrome stage3-editor-win-stats.log (editor wins=1, stars=3, editor_clear), stage3-records-ui.log, stage3-records-unlocked.log, stage3-records-clear-ui.log, stage3-records-detail.log, stage3-recipe-records-reload.log'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-068
+    requirement_id: REQ-020
+    acceptance_id: AC-020
+    task_id: TASK-017
+    test_id: TEST-001
+    command: 'Final KIT after syncing stage 2/3 web assets: scripts/kit-check.ps1 -Config both exit 0; KIT gate PASS; 69 first-party files format PASS, clang-tidy PASS, Debug/Release each 60/60 CTest, 4 negative self-tests rejected, 14 browser scripts syntax, 9 Node test files, 20 Android web assets in sync; logs evidence/kit-check-creative-phase3-final.log and kit-check-creative-phase3-final.exit; direct logs phase3-creative-engine.log (121 checks), phase3-creative-storage.log (34), phase3-creative-structure.log (121), phase3-capabilities.log (9), phase3-android-shell.log (24)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-069
+    requirement_id: REQ-031
+    acceptance_id: AC-031
+    task_id: TASK-016
+    test_id: TEST-042
+    command: 'Final v0.3.0 Android packages: AI 67,132,646 B SHA256 847542458dc960bd002bfc7917505bf60e8cbe3c382487e2e81df06544624cda (1 weight, 20 web assets, 4 AI permissions, v2 debug, 3 ABI); noAI 1,440,567 B SHA256 c2c74bed4dfa15c95c06a1c1d4ebf75e0fb62f730e411d946d6f9a1f65886bc6 (0 weights, 20 web assets, 0 requested permissions, v2 debug, 3 ABI; x86_64 so only ai_unavailable marker, no TDL/Policy/Adversarial markers). API34: both install; noAI creative shows 6 actions, 14 modes, 10 recipe templates, 21 achievements, timed 120s timer advances, no FATAL; AI getEdition=standard-ai, nav none, native AI step [2,2,4] to [2,2,4,4], seed 12345. API30 WebView 83: both launch; noAI timed timer advances and recipe templates/stats render, recipeC1 prefix, 0 JS errors; AI standard-ai/nav hidden; board height 24px due unsupported aspect-ratio (old layout limitation). Logs android-assemble-phase3-final.log, android-phase3-two-apks-verify.log, android-phase3-ai-final.log, android-phase3-noai-standard.log, android-phase3-noai-creative.log, android-phase3-noai-symbols.log, android-phase3-api30-noai-standard.log, android-phase3-api30-noai-creative.log, android-phase3-api30-ai-standard.log, android-phase3-noai-creative.png'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-070
+    requirement_id: REQ-029
+    acceptance_id: AC-029
+    task_id: TASK-015
+    test_id: TEST-041
+    command: 'Desktop v0.3.0 candidate: scripts/desktop-package.ps1 -Output E:/MyGithubProjects/AI-2048/v 0.3.0/desktop -Weights 4x6patt.w (875,036,700 B); shortcut updated to v0.3.0 AI-2048-2.exe, launcher SHA256 a308231eea63edc91eee37d69c6d926d1349250d088649569c5467389ea8f862 (same as runtime-tested EVID-049), host 791bd6878d24073700c58ea374d319933c13f3031c75814bd4c05848b710d85c; direct package host 47921: creative 6 actions/10 templates/timed elapsed advances, records modal 21 achievements; standard TDL websocket AI step seed12345 from [2,4] to [2,2,4]; logs desktop-package-phase3-creative.log, desktop-package-phase3-standard-ai.log, desktop-shortcut-phase3.log, desktop-package-creative-phase3.log; PARTIAL because user v0.2.0 tray instance was active so new shortcut click/tray exit was not re-run (see EVID-071)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
+  - id: EVID-071
+    requirement_id: REQ-029
+    acceptance_id: AC-029
+    task_id: TASK-015
+    test_id: TEST-041
+    command: "New v0.3.0 launcher click / single-instance redirect / tray-exit regression while user v0.2.0 instance is active — NOT_RUN. User v0.2.0 host PID 12072 and launcher PID 7504 were preserved. New shortcut target and package host/features were verified separately (EVID-070); new launcher binary hash equals EVID-049. Old v0.1.1/v0.2.0 packages remain for rollback."
+    exit_code: null
+    status: NOT_RUN
+    evidence_level: E0
+    commit: b469a56
+    timestamp: "2026-12-28T21:00:00+08:00"
