@@ -1,10 +1,10 @@
 ---
 id: AI2048-2-IMPLEMENTATION-PLAN
-version: 0.1.0
+version: 0.1.1
 status: Active
 owner: klaraljy
 stage: S4
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md, ADR/ADR-002-architecture.md
 ---
 
@@ -24,15 +24,15 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 7. **用户可随时叫停**；AI 不得自行改已批准范围/状态。
 8. **实现来源按用户 2026-12-26 澄清**：核心规则/生成自己按规范写，但可参考公开 Evil 2048 思路；AI 代码必须以 TDL2048+ 等现有成熟算法/权重为基础做适配和微调，不能重写成另一个实验室玩具。
 
-## 1. 目前基线（2026-12-26）
+## 1. 目前基线（2026-12-28）
 
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、4 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-android-tdl-final.log` |
+| KIT | **完成**：Debug+Release 构建、两套 CTest **60/60**、69 个首方文件 clang-format、首方 C++ clang-tidy（Win32 启动器例外，仅 format）、13 个 Android Web 资产同步、4 个 C++/CTest 负例、9 个 Web 脚本语法、1 个 Web 语法负例、5 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-memory-desktop-final.log`（commit `4ca59c2`） |
 | 本地 Git | `main` 跟踪原 GitHub 仓库 `origin`（`klaraljy/AI-2048`）；旧版历史已合并保留；KIT 基线 `7981f26` |
 | AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth6 100 局 103,394.44**（p10 59,884.8、max8192、2048/4096=100/100%），排除 d5 的 30% 低分簇；标准=exact5/最强=exact6。详见 `docs/AI_TUNING.md`。生成规则未改；AI 调优暂停，前端修复/Android 模拟器验证见 M6/M7 |
-| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复 + 2026-12-28 Android 图标/启动崩溃修复 + 无权重标准回退/Android Debug 优化 + Android 压缩 TDL 权重打包已落盘**；59 CTest + Chrome CDP E2E + Android API 24/28/30/34/35 模拟器；Android 真机最终复测、用户 S5 确认与 M9 交付待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复 + 2026-12-28 Android 图标/启动崩溃修复 + 无权重标准回退/Android Debug 优化 + Android 压缩 TDL 权重打包 + 设置/对局记忆 + Android 后台自动演示 + Windows GUI 启动器/桌面包已落盘**；60 CTest + Chrome CDP E2E + Android API 24/28/30/34/35 模拟器（最终 APK 在 API30/34 复验记忆/后台）；Android 真机最终复测、用户 S5 确认与 M9 交付待做；5×5/6×6 等第 4 点只评审未实现 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -202,13 +202,15 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 **Android 压缩 TDL 权重打包（2026-12-28，975282d）**：用户反馈上一轮分数明显下降，原因一是临时把 hard+expert 回退 d3 降为 d2，二是 Android 一直用弱 Policy。已把 hard 最强回退恢复 d3；并按用户选择把 TDL 权重打包进 APK：`tools/quantize-tdl-weights.py` 将 805,306,497 B 原权重 4 个值表量化成 83,886,172 B 的 int8 block16 `AI2048Q2` 资产，JNI 通过 `AssetManager` 首次 AI 请求时懒加载并反量化（约 268 MB 内存，模拟器 0.8–1.1 秒）。100 局均分：标准 2p 380,151、简单 2p 411,120、困难 3p 189,152（桌面原权重 393k/449k/194k）；Android 标签 normal 2p/3p/4p、easy 1p/2p/2p、hard 1p/2p/3p；standard 2p seed 12345 整局 Android=桌面 333,968。最终 APK **69,228,515 B / SHA-256 `9e832e17047bde8efe078bf5150e55eac08d39aa66201d33eb128bea5c61e118`**，备份 `evidence/AI-2048-2-android-tdl-bundle-debug.apk`；KIT 59/59×2 全绿。详见 `docs/ANDROID.md`、`docs/AI_TUNING.md`、TEST-033 与 EVID-043..045。
 
+**P0 设置/对局记忆、Android 后台自动演示、Windows GUI 启动器（2026-12-28，4ca59c2）**：用户要求先修复体验问题，并把 5×5/6×6 等玩法升级留作后续评审。已新增 `web/js/persistence.js`（`ai2048.settings.v1` / `ai2048.game.v1`，版本 1），对局只存种子/难度/有效移动序列，恢复由 C++ `restore_game` 重放；每次有效移动/撤销、页面隐藏和 `pagehide` 保存，游戏结束清当前槽，损坏/非法存档安全回退，AI 自动演示恢复后默认暂停。Android 新增 `AutoRunService` 前台服务（`PARTIAL_WAKE_LOCK`、通知、API34+ `specialUse`）和 `MainActivity.setAutoRunning`（`FLAG_KEEP_SCREEN_ON`），只有 AI 自动演示时启用；停止/销毁/任务移除会清理，force-stop 后只恢复存档。Windows 新增 Win32 GUI `AI-2048-2.exe`：单实例、隐藏 host、等待 loopback、打开默认浏览器、托盘打开/退出；桌面包 `v 0.1.1\desktop` 带完整权重并已更新真实桌面快捷方式。验证：KIT 69 个首方文件 format、两套 60/60 CTest、9 个 Web 脚本、5 个 Node 测试、13 个 Android Web 资产全过；最终 APK **69,228,589 B / SHA-256 `8917327dccda73efcf4711211ec0c5ad1216467be243c5742c2ae32d4550dbec`**，Android 11 API30/14 API34 上验证最终包启动、记忆/恢复、常亮、前台服务、Home/息屏后台继续；桌面真实快捷方式验证无控制台、完整权重、HTTP 200、单实例和托盘清理。日志 `kit-check-memory-desktop-final.log`、`android-assemble-persistence-final.log`、`android-api30-*.log`、`desktop-package-final.log`、`desktop-launcher-final.log`。第 4 点仅评审，见 `docs/UPGRADE_REVIEW.md`，未改 4×4 规则/权重；无真机/ARM 仍为未验证项。详见 TEST-034..036 与 EVID-046..050。
+
 1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
 2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
 3. **Done**：REQ-007/AC-007 证据。
 
 ### M8 S5 全量验证
 
-**进度（2026-12-28，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..033，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（45 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59 + 前端语法/4 个 Node 测试（含 Android shell/TDL 资产/启动顺序/优化选项回归）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 24/28/30/34/35 模拟器启动矩阵（API30 崩溃复现并修复，API34/35 完整 UI/真实触摸/原生 AI）、Android TDL 量化权重 100 局基准/路由标签/standard 2p 整局跨端对比、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据（含 standard 2p 单局跨端对拍）但无用户真机最终复测/全矩阵对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
+**进度（2026-12-28，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..036，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（50 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 69 个首方文件 format、两套 60/60 CTest + 9 个 Web 脚本语法/5 个 Node 测试（含 Android shell/TDL 资产/启动顺序/优化选项/存档恢复回归）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 24/28/30/34/35 模拟器启动矩阵（API30 崩溃复现并修复，API34/35 完整 UI/真实触摸/原生 AI）、最终 APK 在 API30/34 的设置/对局恢复与后台保活、Android TDL 量化权重 100 局基准/路由标签/standard 2p 整局跨端对比、用户旧 UI 7 个资产 SHA256 逐一等于旧仓、Windows 无命令行桌面启动器/完整桌面包/真实快捷方式。第 4 点 5×5/6×6 等只做事先评审（`docs/UPGRADE_REVIEW.md`），未实现。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据（含 standard 2p 单局跨端对拍）但无用户真机最终复测/全矩阵对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
 
 - 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
 - 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。

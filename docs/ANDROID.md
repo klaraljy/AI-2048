@@ -11,9 +11,10 @@
   cutout 的 inset 应用为 padding，并把状态栏、导航栏图标设为深色。这样 targetSdk 35
   的 edge-to-edge 下标题、最高分和控件不会被状态栏或刘海覆盖；API < 30 使用 legacy
   inset 与 light-bar flags。WebView 本身仍占满系统栏之间的内容区。
-- `NativeBridge.java`：注入 `window.AI2048Native`，唯一 JS 接口是
-  `send(requestJson)`；每条请求在后台线程调 JNI，回包回到
-  `window.__ai2048NativeOnMessage(raw)`。不把规则或 AI 写进 Java。
+- `NativeBridge.java`：注入 `window.AI2048Native`；JS 接口是
+  `send(requestJson)` 与 `setAutoRunning(running)`。前者在后台线程调 JNI，回包回到
+  `window.__ai2048NativeOnMessage(raw)`；后者只控制 Android 屏幕常亮和前台保活服务，
+  不参与规则或 AI 计算。不把规则或 AI 写进 Java。
 - `android/app/src/main/cpp/jni_bridge.cpp`：薄 JNI。`nativeCreate` 用句柄表持有
   `std::shared_ptr<GameSession>`，`nativeRequest` 解析同一份协议 JSON 后调用
   `GameSession::HandleBlocking`，`nativeDestroy` 移除句柄；运行中的请求仍持有
@@ -40,6 +41,20 @@
   `CMakeLists.txt` 现在为 `ANDROID` + `CONFIG:Debug` 的公共接口目标
   `ai2048_compile_options` 加 `-O2`，覆盖核心、AI、session 和协议，同时保留 `-g`
   与断言。KIT 的 `tests/android-shell.test.mjs` 增加静态回归防退回到无优化构建。
+- **设置/对局记忆**：`web/js/persistence.js` 保存设置 `ai2048.settings.v1` 和当前对局
+  `ai2048.game.v1`（种子、难度、有效移动 `U/D/L/R`）。每次有效移动/撤销、页面隐藏和
+  `pagehide` 保存；启动时调用协议 `restore_game`，由共享 C++ `GameSession` 按同一种子
+  和规则重放，恢复棋盘、分数、RNG、hell 确定性和撤销历史。前端不存第二份棋盘。最多
+  重放 1,000,000 步；非法难度/种子/移动序列返回 `bad_difficulty`/`bad_seed`/
+  `bad_restore`，且不替换当前对局。损坏存档由前端清掉并安全开新局；AI 自动演示恢复后
+  默认暂停。当前只有一个活动存档槽，游戏结束清当前槽，最高分仍按难度分开保存。
+- **AI 自动演示保活**：只有用户点击 AI 自动演示时，`MainActivity.setAutoRunning(true)`
+  才加 `FLAG_KEEP_SCREEN_ON`，并启动 `AutoRunService` 前台服务（通知渠道
+  `ai2048_auto`、通知 ID 2048、`PARTIAL_WAKE_LOCK`，API 34+ 类型 `specialUse`）。
+  Home 切后台、锁屏/息屏期间 JS 走子继续；停止自动演示时清除 flag 并停服务，服务
+  `onDestroy` 释放 wake lock，`onTaskRemoved` 也会停止。Android 13+ 首次使用动态请求
+  `POST_NOTIFICATIONS`；手动游玩不启动后台服务。应用被 force-stop 或进程被回收时
+  后台任务不会继续，只能由上面的存档在下次启动恢复。
 
 ## 构建
 
@@ -253,6 +268,48 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   v2 debug 签名；3 ABI、无 INTERNET、12 个 Web 资产同步；APK 内
   `assets/weights/4x6patt-q8-b16.bin` 为 deflate 压缩条目（60,655,722 B）。
 
+### 设置/对局记忆、后台自动演示与最终 APK（2026-12-28，4ca59c2）
+
+- **最终构建**：`scripts/sync-web-assets.ps1` 同步 **13** 个 Web 资产后，
+  `android-build.ps1 -TdlWeights <packed.bin>` **BUILD SUCCESSFUL**（offline debug，日志
+  `evidence/android-assemble-persistence-final.log`）。最终 APK
+  `android/app/build/outputs/apk/debug/app-debug.apk`，**69,228,589 B**，SHA-256
+  `8917327dccda73efcf4711211ec0c5ad1216467be243c5742c2ae32d4550dbec`；备份
+  `E:\MyGithubProjects\AI-2048\v 0.1.1\AI-2048-2-ui-fix-debug.apk` 和
+  `evidence/AI-2048-2-android-memory-service-debug.apk`。与上一轮 TDL 包相比只新增
+  设置/对局记忆、Android 后台保活、规则弹窗说明和相应测试，4×4 规则/权重/路由未改。
+  `apksigner verify` 为 Verifies（v2 debug、1 个签名者）；APK 内 13 个 Web 资产条目、
+  权重条目压缩后 60,655,722 B；取证日志 `evidence/android-final-apk-verify.log`。
+- **Android 14（API 34，WebView 113）**：
+  - 最终 APK 覆盖安装后 `am force-stop` 再冷启动，恢复 seed `12345`、难度 `hell`、
+    强度 `standard`、速度 `fast`、分数和 tiles，AI auto 为暂停；日志
+    `evidence/android-final-apk-restore.log`。
+  - 最终包设 easy/beginner/test、seed 12345、自动演示：屏幕超时设为 10 秒，12 秒后
+    `mWakefulness=Awake`、`mHoldingDisplaySuspendBlocker=true`，`AutoRunService`
+    `isForeground=true foregroundId=2048`，通知文本为“AI 自动演示运行中，点击返回游戏”；
+    停止后服务消失；日志 `android-final-service-start.log`/`after12s.log`。
+  - 同一轮（相同存档/服务代码、最终文案之前的构建）的扩展测试：设置 easy/beginner/test
+    与 seed 12345，force-stop 后分数 16、tiles/5 步存档恢复；地狱设置和一步存档恢复；
+    自动演示中分数 23,188 / 1,125 步被 force-stop 后恢复为 23,188 / 1,124 步、auto
+    暂停。Home 后台 20 秒 score 1,440→22,624；息屏 20 秒 score 23,452→51,320。
+    日志 `android-persistence-*.log`、`android-service-*.log`、`android-sleep-*.log`。
+- **Android 11（API 30，WebView 83）**：
+  - 最终 APK 可安装/冷启动，`MainActivity` 保持 resumed，无 `FATAL EXCEPTION`；日志
+    `evidence/android-api30-final-start.log` 和 `android-api30-final-logcat.log`。
+  - 设置 easy/beginner/test、seed 12345，手动走到 score 20（tiles 含 8）后
+    `am force-stop` 再启动，设置、种子、分数与 tiles 一致，auto 暂停；日志
+    `android-api30-persistence-before-restart.log`/`after-restart.log`。
+  - AI 自动演示时前台服务通知存在，屏幕超时 10 秒后 19 秒仍为 Awake、score 3,916；
+    Home 后台 15 秒后回到前台 score 4,520 / 373 步且 auto 仍 active；息屏 15 秒后
+    score 4,984→6,428；停止自动演示后服务消失。日志
+    `android-api30-service-start.log`、`android-api30-keepawake.log`、
+    `android-api30-background-after.log`、`android-api30-sleep-before.log`/`after.log`。
+  - API 30 老 WebView 的现代 CSS 渲染仍不完整；以上通过 WebView DevTools 读取 DOM/JS 状态
+    和系统 `dumpsys` 取证，证明启动、记忆/恢复、保活与后台继续运行，不代表完整视觉验收。
+- **KIT（最终）**：`scripts/kit-check.ps1 -Config both` 退出码 0；69 个首方文件 format、
+  两套 60/60 CTest、4 个负例、9 个 Web 脚本语法、5 个 Node 测试文件、13 个 Web 资产同步
+  全部通过；日志 `evidence/kit-check-memory-desktop-final.log`。
+
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
 - 环境：Android Emulator 37.4.5 + WHPX 加速；AVD `ai2048_test`（Android 15 / API
@@ -364,15 +421,23 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 ## 未完成/未验证（如实）
 
 - 没有在用户真机上采集到 `adb logcat`；用户报告的启动崩溃已在 Android 11（API 30）
-  模拟器复现并修复，仍需用户在真机覆盖安装确认最终 APK。arm64-v8a/armeabi-v7a
-  已编译进 APK 但未实机运行；没有做 Android 真机与 Windows 的同种子逐局对拍。
+  模拟器复现并修复，最终 APK 又在 API 30/34 验证了启动、记忆/恢复与后台服务，但仍需
+  用户在真机覆盖安装确认。arm64-v8a/armeabi-v7a 已编译进 APK 但未实机运行；没有做
+  Android 真机与 Windows 的同种子逐局对拍。
 - AC-007 的设备运行期已补到：安装/启动/离线资产/真实触摸/原生 AI/edge-to-edge；
   已做 standard 2-ply seed 12345 的 Android App 打包权重 vs 桌面同打包资产逐局对拍
   （**333,968 = 333,968**）；其他 ruleset/强度/种子的系统对拍仍未大规模运行，真机
   差异也未验证。
 - Android 模拟器启动矩阵：API 24、28、30、34、35；完整 UI/交互验证在 API 34（WebView
-  113）和 API 35（WebView 124）。API 24/28/30 的旧系统 WebView 页面无法完整排版，
-  真机上应使用较新的 Android System WebView；这不影响已修复的 API 30 启动崩溃。
+  113）和 API 35（WebView 124）。最终 APK 的 API 30 记忆/后台验证通过 DevTools 读取运行
+  状态完成；API 24/28/30 的旧系统 WebView 页面仍无法完整排版，真机上应使用较新的 Android
+  System WebView。这不影响已修复的 API 30 启动崩溃和新功能运行语义。
+- **记忆/后台的边界**：只有一个活动存档槽，新局会替换旧局、结束的局会清当前存档；
+  Android 13+ 通知权限被拒时前台服务仍运行，但通知可能只在系统任务管理器/通知设置中
+  可见。后台依赖前台服务，系统/厂商强省电策略、用户从最近任务划掉（`onTaskRemoved`）
+  或 force-stop 会停止运行；这些情况只保证下次启动恢复到上次成功保存且 AI 暂停。
+  API 30/34 的自动演示验证是 x86_64 软件渲染模拟器，真机耗电、发热、厂商后台策略和
+  ARM 性能未验证。
 - 无窗口 `-no-audio` 模拟器无法验证实际可听声音；静音状态与音频节点调度已验证，
   仍建议在真机上用耳朵确认音量/鼓声输出。
 - Android TDL 已可用，但使用的是 **8-bit 分块量化权重**（83,886,172 B raw / APK 内

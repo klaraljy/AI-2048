@@ -496,3 +496,58 @@ entries:
     evidence_level: E2
     commit: 975282d
     timestamp: "2026-12-28T13:53:44+08:00"
+  - id: EVID-046
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-034
+    command: "node tests/persistence.test.mjs (7 checks PASS); ctest --preset windows-release -R RestoreGameReplaysSeedAndMoveHistory (PASS, including bad_restore without replacing state); Chrome host reload: seed 12345 easy/beginner/test score 2440 settings/tiles restored and auto paused; logs evidence/desktop-persistence-before-reload.log and desktop-persistence-after-reload.log"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 4ca59c2
+    timestamp: "2026-12-28T18:43:24+08:00"
+  - id: EVID-047
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: "scripts/sync-web-assets.ps1 (13 assets) + scripts/android-build.ps1 -TdlWeights 4x6patt-q8-b16.bin; final APK 69,228,589 B, SHA256 8917327dccda73efcf4711211ec0c5ad1216467be243c5742c2ae32d4550dbec; apksigner Verifies (v2, one signer); 13 web entries and compressed weight 60,655,722 B; backup evidence/AI-2048-2-android-memory-service-debug.apk and v0.1.1/AI-2048-2-ui-fix-debug.apk; logs evidence/android-assemble-persistence-final.log and android-final-apk-verify.log"
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: 4ca59c2
+    timestamp: "2026-12-28T18:28:17+08:00"
+  - id: EVID-048
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-035
+    command: "Android 14 API34 final APK: restore seed 12345 hell/standard/fast after force-stop; auto-play foreground service, screen-off timeout 10 s still Awake, score 8 to 836, notification text correct, service gone after stop; prior same-code checks: easy seed 12345 score 16 restored, hell + one move restored, midgame force-stop at score 23188 restored with auto paused, Home 20 s score 1440 to 22624, sleep 20 s 23452 to 51320. Android 11 API30 final APK: clean launch/resumed Activity and no FATAL; easy seed 12345 score 20/tiles restored after force-stop; auto-play score 3916 and Awake after 19 s with 10 s timeout; Home 15 s score 4520, sleep 15 s 4984 to 6428 with auto active; service gone after stop. Logs: android-final-apk-restore.log, android-final-service-start.log, android-final-service-after12s.log, android-persistence-*.log, android-service-*.log, android-sleep-*.log, android-api30-*"
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 4ca59c2
+    timestamp: "2026-12-28T18:43:24+08:00"
+  - id: EVID-049
+    requirement_id: REQ-006
+    acceptance_id: AC-006
+    task_id: TASK-007
+    test_id: TEST-036
+    command: "scripts/desktop-package.ps1 -Output E:/MyGithubProjects/AI-2048/v 0.1.1/desktop -Weights 4x6patt.w (874,846,198 B, launcher SHA256 a308231eea63edc91eee37d69c6d926d1349250d088649569c5467389ea8f862); tools/install-shortcut-ai2048-2.ps1; real Desktop shortcut target is package AI-2048-2.exe, no arguments, icon from exe; launched via shortcut: launcher/host MainWindowHandle=0, hidden host command line uses full weights/4x6patt.w, HTTP 200 on 47800; second launch exits and leaves one launcher plus one host; tray close leaves zero package processes, active-url removed, port stopped. Logs: evidence/desktop-package-final.log, desktop-launcher-final.log"
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: 4ca59c2
+    timestamp: "2026-12-28T18:53:14+08:00"
+  - id: EVID-050
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: "scripts/kit-check.ps1 -Config both: 69 first-party files format PASS (desktop launcher excluded only from clang-tidy), both configs 60/60 CTest, 4 C++/CTest negatives rejected, 9 browser JS syntax checks, bad_syntax.js rejected, 5 frontend Node test files PASS, 13 Android web assets in sync, KIT gate PASS; log evidence/kit-check-memory-desktop-final.log, exit evidence/kit-check-memory-desktop-final.exit"
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: 4ca59c2
+    timestamp: "2026-12-28T18:46:39+08:00"

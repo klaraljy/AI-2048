@@ -22,20 +22,33 @@ Windows 页面沿用用户在 `AI-2048` 中精心设计的同一套 UI：`index.
   `renderer.animateMove` 和 `renderer.animateUndo` 本身基本未改。
 - 最高分按 ruleset 保存为 `ai2048.best.v2.<ruleset>`；旧 `ai2048.best` 原样保留，
   不混入新记录。默认仍是旧 UI 的「困难 + 最强」。
+- `web/js/persistence.js` 负责设置和当前对局的版本化读写；对局只存种子与有效移动序列，
+  恢复交给 C++ `GameSession` 重放，前端不保存第二份棋盘/分数真相。
 
 ## 启动
 
-桌面已有 **AI-2048-2** 快捷方式，图标与旧的 `AI-2048` 使用同一个 `ai2048.ico`，
-只改名称和目标。双击后启动器会：
+桌面快捷方式 **AI-2048-2** 现已指向 `E:\MyGithubProjects\AI-2048\v 0.1.1\desktop\AI-2048-2.exe`
+（Win32 GUI 启动器，快捷方式图标取自 exe 内嵌图标），不再经过 `cmd.exe` 或批处理。
+双击后：
 
-1. 启动 `build/windows-release/ai2048-host.exe`（默认端口 47800，占用时自动换端口）；
-2. 使用 `--web-root web --weights 4x6patt.w`（权重默认取项目缓存，可通过
-   `AI2048_WEIGHTS` 覆盖）；
-3. 打开默认浏览器到本机 URL。
+1. 启动器取得单实例锁；已在运行时不新建 host，而是读取
+   `%LOCALAPPDATA%\AI-2048-2\active-url.txt` 并用默认浏览器重新打开现有游戏；
+2. 查找同目录的 `ai2048-host.exe`、`web/` 和 `weights/`；权重优先级为
+   `AI2048_WEIGHTS` 环境变量（存在且有效时）、`weights/4x6patt.w`（完整权重）、
+   `weights/4x6patt-q8-b16.bin`（紧凑权重）；
+3. 用 `CREATE_NO_WINDOW` 隐藏启动 host，stdout/stderr 写到
+   `%LOCALAPPDATA%\AI-2048-2\host.log`；默认端口 47800，被占用时尝试后续端口；
+4. 等待本机 loopback 端口可用后，用默认浏览器打开游戏，并保留托盘图标。左键打开游戏，
+   右键菜单可打开或退出；退出会结束隐藏 host 并删除 active-url。
 
 命令行也可直接运行：
 
 ```powershell
+# 最终桌面包（推荐实际使用；双击包内 AI-2048-2.exe 无命令行窗口）
+& '.\scripts\desktop-package.ps1' -Output 'E:\MyGithubProjects\AI-2048\v 0.1.1\desktop' `
+  -Weights 'E:\DeepSeekProjects\_tmp\AI-2048-2\downloads\4x6patt.w'
+
+# 开发/排查：批处理或直接运行 host
 & '.\start-ai2048-2.bat'
 # 或
 & '.\build\windows-release\ai2048-host.exe' --port 47800 --web-root '.\web' `
@@ -46,7 +59,8 @@ Windows 页面沿用用户在 `AI-2048` 中精心设计的同一套 UI：`index.
 
 - `start-ai2048-2.bat`（纯 ASCII，CRLF）
 - `tools/launch-ai2048-2.ps1`（`-NoBrowser` 可用于自动化）
-- `tools/install-shortcut-ai2048-2.ps1`（已生成桌面 `AI-2048-2.lnk`）
+- `tools/install-shortcut-ai2048-2.ps1`（默认指向 GUI exe，可 `-Launcher` 指定交付包；
+  已生成桌面 `AI-2048-2.lnk`）
 - 图标：`assets/icon/ai2048.ico`（与旧项目同 SHA256）
 
 ## 旧功能保留
@@ -220,12 +234,47 @@ JS 规则/AI；Android 权重在首次 AI 请求时懒加载（模拟器约 0.8�
   WebView 113/124 上验证。新增的 `tests/android-shell.test.mjs` 归入第 4 个 Node
   测试文件，防止 Android 图标/API 30 启动崩溃回归。
 
+## 2026-12-28 设置/对局记忆、后台自动演示与桌面启动器
+
+代码提交 `4ca59c2`，与 Android 端共用同一套前端和存档协议：
+
+- **设置记忆**：难度、强度、速度存 `ai2048.settings.v1`；三项下拉变更时保存，启动时按
+  合法选项恢复。静音仍是独立的 `ai2048.muted`；最高分仍按难度保存，不混口径。
+- **当前对局存档**：`ai2048.game.v1` 保存 `{version,seed,difficulty,moves,savedAt}`，
+  `seed` 用十进制字符串避免 JS 安全整数丢精度，`moves` 只允许 `U/D/L/R` 且最多
+  1,000,000 步。只保存有效移动；撤销时同步弹出最后一步；游戏结束清当前存档。启动/后台
+  恢复时通过协议 `restore_game` 交给 C++ 以同一种子、规则、有效移动序列重建棋盘、分数、
+  RNG、hell 确定性和撤销历史，前端不保存第二份棋盘状态。
+- **安全回退**：恢复请求失败、存档损坏或选项不合法时清掉当前对局存档并开始新局，同时
+  显示“上次对局存档无法恢复”；C++ 对非法难度/种子/移动序列返回
+  `bad_difficulty`/`bad_seed`/`bad_restore`，且不替换已有对局。AI 自动演示恢复后默认暂停。
+- **触发时机**：每次有效移动/撤销、页面隐藏（`visibilitychange`）和 `pagehide` 都尝试
+  保存；`new_game` 清空移动历史。规则弹窗新增“存档与后台”说明。
+- **验证**：`tests/persistence.test.mjs` 7 项通过；CTest
+  `GameSessionTest.RestoreGameReplaysSeedAndMoveHistory` 验证有效移动重放、撤销恢复和
+  非法序列拒绝。桌面 host + 真实 Chrome 设为 easy/beginner/test、seed 12345，自动演示到
+  score 2440 后刷新页面，seed、设置、分数、tiles 全部恢复且 auto 为暂停。日志
+  `evidence/desktop-persistence-before-reload.log` / `after-reload.log`。
+- **Windows 启动器/交付包**：`src/desktop/launcher.cpp` 为 Win32 GUI 目标，CMake 产物
+  `AI-2048-2.exe`；`scripts/desktop-package.ps1` 生成包含启动器、host、web、权重和
+  README 的目录。最终包 874,846,198 B，使用完整 `weights/4x6patt.w`；从真实桌面快捷方式
+  启动后 host 隐藏、无控制台窗口、HTTP `/` 返回 200、命令行确认使用完整权重；托盘退出后
+  包内 launcher/host 全部结束、端口关闭、active-url 删除。日志
+  `evidence/desktop-package-final.log`、`desktop-launcher-final.log`。
+- **KIT**：`scripts/kit-check.ps1 -Config both` 退出码 0；69 个首方文件 format、两套
+  60/60 CTest、4 个负例、9 个 Web 脚本语法、5 个 Node 测试文件、13 个 Android Web
+  资产均通过；日志 `evidence/kit-check-memory-desktop-final.log`。
+
 ## 已知边界
 
-- 刷新网页会开新局；最高分和设置沿用旧 UI 行为（最高分按 ruleset 新 key 保存）。
+- 刷新网页/重启应用会恢复最近一次成功保存的设置与当前对局，不再强制开新局；只有一个
+  活动存档槽，新开一局或游戏结束后当前槽会被替换/清空。进程被杀时最多丢失最后一次
+  成功保存之后尚未落盘的输入。
 - 断连时旧 `#notice` 显示明确错误；当前需要重新打开启动器/刷新页面重连，未做自动重连。
 - 本轮下拉（含真实鼠标/键盘与原生回退）/大分数/Android 顶栏已自动验证，但仍需用户在自己设备上确认视觉与手感；
   可听声音未验证，静音逻辑本轮未复现问题也未改动。
-- Android 已在 x86_64 API 35 模拟器运行；还没有 Android 真机、arm64/armeabi 实机
-  运行或 Android 对 Windows 的同种子逐局对拍证据。
+- Windows 桌面端仍是“托盘启动器 + 默认浏览器”，不是内嵌 WebView 的独立窗口；关闭托盘
+  退出会停止 host。Android 后台能力只在 Android 前台服务中提供。
+- Android 已有多版本 x86_64 模拟器证据；还没有 Android 真机、arm64/armeabi 实机
+  运行完成最终复测。
 - 未改旧仓库 `E:\DeepSeekProjects\AI-2048` 的任何文件；旧仓库只读。
