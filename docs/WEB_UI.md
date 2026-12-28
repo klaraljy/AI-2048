@@ -195,7 +195,7 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
 - **前端进入 KIT**：新增 `scripts/web-check.ps1`，由 `scripts/kit-check.ps1` 调用：
   Node 24.13.0 版本检查 → 8 个浏览器 JS 的 `node --check` → 故意写坏的
   `tests/kit/negative/bad_syntax.js` 必须被拒 → `tests/*.test.mjs` 全部通过。
-  不再只靠 Android 资源同步“顺带”覆盖前端；当前 3 个 Node 测试文件都纳入 KIT。
+  不再只靠 Android 资源同步“顺带”覆盖前端；当前 4 个 Node 测试文件都纳入 KIT。
 - **功能回归**：拆分模块后重新跑真实 Chrome 鼠标/键盘/原生回退与输入层走子/AI
   按钮回归（日志 `evidence/web-upgrade-dropdown-mouse.log`、
   `web-upgrade-input-regression.log`、`web-upgrade-ui-fix.log`），以及 Android
@@ -204,11 +204,17 @@ AI 自动演示与暂停、庆祝烟花、输入锁全部沿用用户设计。
   `android-dropdown-mouse-web-upgrade.log`、`android-ui-check-web-upgrade.log`）。
 - **最终 KIT**（commit `caae4bf`）：Debug/Release 构建、两套 59/59 CTest、68 个首方
   C++ 文件 format/tidy、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、
-  3 个 Web 测试文件、Android 资产同步（12 个文件）全部通过；日志
+  4 个 Web 测试文件、Android 资产同步（12 个文件）全部通过；日志
   `evidence/kit-check-web-upgrade.log`。
 - **本轮不做**：不迁移到 React/Vue/TypeScript，不重写 `main.js` 状态机，不改
   `style.css` 的视觉规则，不引入 ESLint/Prettier 的大规模格式化 diff。当前前端
   门禁是零依赖的语法检查 + Node 测试；样式/浏览器行为仍由 Chrome CDP 证据把关。
+- **旧 WebView 语法兼容（2026-12-28）**：Android 9/11 自带的老 WebView 对
+  `??` / `?.` / `Element.replaceChildren()` 不兼容；已改成语义等价的旧写法，
+  API 28 不再出现 `SyntaxError: Unexpected token ?`。这只解决 JS 解析，旧 WebView
+  对 `aspect-ratio` / flex `gap` 等现代 CSS 仍不完整；完整布局在 API 34/35 的
+  WebView 113/124 上验证。新增的 `tests/android-shell.test.mjs` 归入第 4 个 Node
+  测试文件，防止 Android 图标/API 30 启动崩溃回归。
 
 ## 已知边界
 

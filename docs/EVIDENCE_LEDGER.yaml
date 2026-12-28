@@ -364,3 +364,58 @@ entries:
     evidence_level: E3
     commit: caae4bf
     timestamp: "2026-12-27T18:18:00+08:00"
+  - id: EVID-034
+    requirement_id: REQ-001
+    acceptance_id: AC-001
+    task_id: TASK-001
+    test_id: TEST-001
+    command: '& ''.\scripts\kit-check.ps1'' -Config both: 68 C++ files format/tidy, 59/59 CTest per config, 4 C++/CTest negatives, 8 browser JS syntax checks, bad_syntax.js rejected, 4 frontend test files (including android-shell.test.mjs), 12 web assets (log: evidence/kit-check-android-icon-crashfix.log)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E2
+    commit: c178ea5
+    timestamp: "2026-12-28T09:02:19+08:00"
+  - id: EVID-035
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-029
+    command: 'Restored desktop/old icon resources: manifest @mipmap/ic_launcher + roundIcon; legacy and adaptive PNGs byte-identical to old repo; aapt2 application-icon points to mipmap-anydpi-v26/ic_launcher.xml; API35 launcher screenshot shows orange 2048 icon (evidence/android-api35-launcher-apps.png); tests/android-shell.test.mjs PASS'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: c178ea5
+    timestamp: "2026-12-28T09:04:00+08:00"
+  - id: EVID-036
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-030
+    command: 'Android 11 API 30 emulator reproduction: old APK 301c throws NullPointerException at PhoneWindow.getInsetsController <- MainActivity.applySystemBarStyle <- onCreate (evidence/android-api30-launch.log); after moving applySystemBarStyle after setContentView, final APK starts with MainActivity resumed and no FATAL (evidence/android-api30-after-crashfix.log, android-api30-fixed.png)'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: c178ea5
+    timestamp: "2026-12-28T08:42:34+08:00"
+  - id: EVID-037
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-031
+    command: 'Android API matrix and final interactions: API24/28/30 launch without the Android 11 DecorView NPE; API34 WebView113 full UI with dropdown mouse, large score 24px no clip and AI step 2->3 (android-api34-dropdown-mouse.log, android-api34-ui-check.log, android-api34-final.png); API35 WebView124 full UI (android-api35-after-crashfix.log, android-api35-ui-check-final.log, android-api35-fixed.png); API28 no JS SyntaxError after removing ??/?. and replaceChildren, but stock WebView66 CSS incomplete'
+    exit_code: 0
+    status: PASS
+    evidence_level: E4
+    commit: c178ea5
+    timestamp: "2026-12-28T09:03:06+08:00"
+  - id: EVID-038
+    requirement_id: REQ-007
+    acceptance_id: AC-007
+    task_id: TASK-008
+    test_id: TEST-007
+    command: 'scripts/android-build.ps1 + apksigner verify + aapt2 dump badging + zipalign -c -P 16 -v 4; final debug APK 2,170,251 B, SHA256 599f1d534ada7d49eedafd6d1a3560783ca20b0062c05e72fb5a1b7f539b33c9, evidence/AI-2048-2-android-fix-debug.apk; v2 debug signature, 3 ABI, app icons @mipmap, no INTERNET, 16KB aligned'
+    exit_code: 0
+    status: PASS
+    evidence_level: E3
+    commit: c178ea5
+    timestamp: "2026-12-28T09:04:13+08:00"

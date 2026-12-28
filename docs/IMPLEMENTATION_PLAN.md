@@ -29,10 +29,10 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 | 项 | 状态 |
 |---|---|
 | S0/S1/S1-R/S2/S3 | 已完成并获批（文档见 `docs/`） |
-| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、3 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-web-upgrade.log` |
-| 本地 Git | `main` 已初始化；无 remote；KIT 基线 `7981f26` |
+| KIT | **完成**：Debug+Release 构建、当前 CTest **59/59**、68 个首方文件 clang-format/clang-tidy、Android 资源同步校验、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、4 个 Web 测试文件 PASS；最新全量门禁日志 `evidence/kit-check-android-icon-crashfix.log` |
+| 本地 Git | `main` 跟踪原 GitHub 仓库 `origin`（`klaraljy/AI-2048`）；旧版历史已合并保留；KIT 基线 `7981f26` |
 | AI 调优（用户反馈后） | **桌面 AI 已调优并落地**：标准不动（393k/1000 局 386k）；easy/hard 优先跨规则复用 TDL2048+（100 局分别 449,015 / hard expert 3-ply 194,382）；**hell 真实确定性生成器深搜 depth6 100 局 103,394.44**（p10 59,884.8、max8192、2048/4096=100/100%），排除 d5 的 30% 低分簇；标准=exact5/最强=exact6。详见 `docs/AI_TUNING.md`。生成规则未改；AI 调优暂停，前端修复/Android 模拟器验证见 M6/M7 |
-| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell 构建 + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复/Android 模拟器验证已落盘**；59 CTest + Chrome CDP E2E + API 35 模拟器运行；Android 真机/跨端同种子对拍、用户 S5 确认与 M9 交付待做 |
+| 产品代码 | **M1~M5 核心 + M6 用户原版 UI + M7 Android shell + M8 S5 文档候选 + 桌面 AI 调优 + 2026-12-27 前端修复 + 2026-12-28 Android 图标/启动崩溃修复已落盘**；59 CTest + Chrome CDP E2E + Android API 24/28/30/34/35 模拟器（API34/35 完整 UI）；Android 真机最终复测/跨端同种子对拍、用户 S5 确认与 M9 交付待做 |
 | 外部缓存 | `_tmp/.../downloads/`：GTest v1.17.0、`4x6patt.w`（SHA256 已核）；`_tmp/.../backups/`：文档快照；`evidence/` 测试日志 |
 
 ## 2. 里程碑总览
@@ -196,13 +196,15 @@ related: PROJECT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md, CODING_STANDARDS.md,
 
 **前端工程化升级后的最终构建与回归（2026-12-27，caae4bf）**：同步 12 个 Web 资产后重建，最终 debug APK **2,169,375 B / SHA256 `301c46c6c52a60ff019516731d89663468d92134eca325d4e2e816dae433d6da`**，备份 `evidence/AI-2048-2-frontend-upgrade-debug.apk`。Android 原生 Java/C++/JNI 未改；`adb install -r` 覆盖安装后加载到拆分后的 `select-menu.js`，真实触摸三个下拉并选择/恢复、WebView 鼠标指针开合、大分数 24px 无裁切、静音 false→true→false 全部通过。日志 `evidence/android-dropdown-touch-web-upgrade.log`、`android-dropdown-mouse-web-upgrade.log`、`android-ui-check-web-upgrade.log`。详见 `docs/ANDROID.md`。
 
+**Android 图标与 Android 11 启动崩溃修复（2026-12-28，c178ea5）**：用户真机反馈启动器图标不对且打开时报错退出。图标根因是 Manifest 指向新写的蓝色矢量图；已改回与旧版/桌面 `ai2048.ico` 同一套橙底“2048”的 mipmap + adaptive icon，图标生成脚本一并入仓。崩溃在 Android 11 / API 30 模拟器稳定复现：`MainActivity.applySystemBarStyle()` 在 `setContentView()` 前调用，Android 11 的 `PhoneWindow.getInsetsController()` 因 DecorView 未创建抛 NPE；先安装 content view 再设置系统栏后，API 30 启动无 FATAL、MainActivity 保持 resumed。API 34/35（WebView 113/124）完整 UI/下拉/AI/大分数通过；API 24/28 也启动，旧系统自带 WebView 因现代 CSS 不完整；同时移除 `??`/`?.` 与 `replaceChildren` 以消除 API 28 的 SyntaxError。新增 `tests/android-shell.test.mjs`（图标资源链 + API30 调用顺序回归）使 KIT Web 测试变为 4 个。最终 APK **2,170,251 B / SHA256 `599f1d534ada7d49eedafd6d1a3560783ca20b0062c05e72fb5a1b7f539b33c9`**，备份 `evidence/AI-2048-2-android-fix-debug.apk`。仍需用户在真机覆盖安装确认最终版本。
+
 1. `android/`: WebView 加载同步后的 `web/` 资源；`NativeTransport` 经 JNI 调同一 core/AI/protocol；JNI 薄；资源同步脚本 + 哈希清单。
 2. 构建 debug APK；离线测试、触屏/核心功能、JNI vs 桌面同种子对拍；真机/模拟器证据（无真机明确记录）。
 3. **Done**：REQ-007/AC-007 证据。
 
 ### M8 S5 全量验证
 
-**进度（2026-12-27，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..028，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（33 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59 + 前端语法/Node 测试（前端工程化升级后）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 35 模拟器覆盖安装/真实触摸/WebView 鼠标指针/native AI、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无 Android 真机/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
+**进度（2026-12-28，候选）**：已建 `docs/TEST_PLAN.md`（TEST-001..031，覆盖 AC-001..011）与 `docs/EVIDENCE_LEDGER.yaml`（38 条，状态如实含 PASS/NOT_RUN/NOT_AVAILABLE）。证据汇总：KIT 59/59 + 前端语法/4 个 Node 测试（含 Android shell 图标/启动顺序回归）、TDL 100 局 paired（342da92）、Policy 100 局、hell 100 局、旧 UI Chrome CDP（真实鼠标/键盘/原生回退）、Android API 24/28/30/34/35 模拟器启动矩阵（API30 崩溃复现并修复，API34/35 完整 UI/真实触摸/原生 AI）、用户旧 UI 7 个资产 SHA256 逐一等于旧仓。**未通过/未做必须随 S5 一起呈现**：AC-003 的 1000 局/400k SHOULD 与 4-ply 性能未过；AC-007 已有模拟器运行证据但无用户真机最终复测/同种子对拍；AC-008 可选 EGTB NOT_RUN；用户试玩与 S5 确认未完成；HANDOFF/最终交付待 M9。**AI 不自行批准 S5**。
 
 - 建 `docs/TEST_PLAN.md`（按模板）、`docs/EVIDENCE_LEDGER.yaml`（可选但建议）；覆盖 AC-001..011。
 - 全量 KIT、所有单测/差分、固定种子回归、标准/hell 基准、UI/Android E2E；未跑/跳过显式写；不删/弱化测试。

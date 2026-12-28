@@ -50,7 +50,8 @@
 - **网页端**：保留用户原版 UI 的桃色背景、字体、方块动画、烟花和音效；`web/js/` 是
   零依赖 ES Modules，只通过 host/协议读取 C++ 状态与动画轨迹，没有 JS 规则回退。
 - **Android**：系统 Activity + 本地资产 WebView + JNI，无 INTERNET 权限；共用
-  `GameSession`。标准 TDL 权重不进入 APK，标准档会明确报告 `ai_unavailable`。
+  `GameSession`。启动器图标与桌面/旧版使用同一套橙底“2048”设计；标准 TDL 权重不进入
+  APK，标准档会明确报告 `ai_unavailable`。
 - **工程门禁**：`scripts/kit-check.ps1 -Config both` 同时检查 C++ 格式/静态分析/构建/
   CTest，以及前端 JS 语法、Node 单测、语法负例和 Android Web 资产同步。
 
@@ -58,16 +59,18 @@
 
 - 当前本地 KIT：Debug/Release 各 **59/59 CTest**，68 个首方 C++ 文件通过
   clang-format/clang-tidy，4 个 C++/CTest 负例、8 个浏览器 JS 语法、1 个 JS 语法负例、
-  3 个前端 Node 测试文件通过；Android Web 资产 12 个文件同步一致。
+  4 个前端 Node 测试文件通过；Android Web 资产 12 个文件同步一致。
 - 桌面/Android 交互由真实 Chrome 鼠标/键盘事件、真实 Android 模拟器 `adb input tap`
   和 WebView DevTools 验证；完整日志、测试截图与 APK 备份在项目缓存目录
   `E:\DeepSeekProjects\_tmp\AI-2048-2\evidence`（不入 Git）。README 的界面预览图在
   `docs/images/`。
 - 测试清单与证据编号见 [docs/TEST_PLAN.md](docs/TEST_PLAN.md) 和
   [docs/EVIDENCE_LEDGER.yaml](docs/EVIDENCE_LEDGER.yaml)。
-- **未完成/边界**：S4 实现进行中，S5 候选证据尚未批准；Android 只在 API 35 x86_64
-  模拟器验证，没有真机证据；Android 上没有 TDL 权重；标准 1000 局 400k 的 SHOULD
-  未达到，hard 25 万目标未达。不要把未运行过的检查写成通过。
+- **未完成/边界**：S4 实现进行中，S5 候选证据尚未批准；Android 已在 API 24/28/30/34/35
+  x86_64 模拟器做启动/兼容回归（API 34/35 为完整 UI 交互验证），但还没有在用户真机上
+  完成最终复测；系统 WebView 过旧时布局仍不完整，建议保持 Android System WebView 更新。
+  Android 上没有 TDL 权重；标准 1000 局 400k 的 SHOULD 未达到，hard 25 万目标未达。
+  不要把未运行过的检查写成通过。
 
 ## 目录
 

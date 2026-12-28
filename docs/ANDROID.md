@@ -115,7 +115,7 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 - `apksigner verify --verbose --print-certs`：**Verifies**，v2 debug 签名
   （`CN=Android Debug`）；包名、版本、ABI 与首轮一致。
 
-### 前端工程化升级后的最终构建（caae4bf）
+### 前端工程化升级构建（caae4bf，历史）
 
 - `sync-web-assets.ps1` 同步 **12 个** web 资产（新增 `js/select-menu.js`）；
   `android-build.ps1` **BUILD SUCCESSFUL**（Gradle 8.11.1 / AGP 8.7.2，offline
@@ -125,6 +125,23 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
   备份到 `evidence/AI-2048-2-frontend-upgrade-debug.apk`（更早的 APK 备份保留）。
 - `apksigner verify --verbose --print-certs`：**Verifies**，v2 debug 签名
   （`CN=Android Debug`）；包名/版本/ABI 不变。
+
+### Android 图标与启动崩溃修复后的最终构建（c178ea5，2026-12-28）
+
+- **图标根因**：APK 的 `android:icon` 曾指向新建的 `res/drawable/ic_launcher.xml`
+  （蓝色几何矢量图），与旧项目/桌面 `assets/icon/ai2048.ico` 的橙底“2048”设计不一致。
+  现已改回 `@mipmap/ic_launcher` + `android:roundIcon="@mipmap/ic_launcher"`，恢复
+  5 个密度的 `ic_launcher.png` / `ic_launcher_foreground.png`、adaptive icon XML 与
+  `ic_launcher_background` 颜色；重新生成的图标与旧仓库资源逐字节一致。占位蓝色矢量
+  已删除，图标生成脚本 `tools/make-icon.ps1` / `tools/make-android-icon.ps1` 已带回仓库。
+- 构建：`sync-web-assets.ps1` 同步 12 个 Web 资产后，`android-build.ps1`
+  **BUILD SUCCESSFUL**。最终 APK：`android/app/build/outputs/apk/debug/app-debug.apk`，
+  **2,170,251 B**，SHA-256
+  `599f1d534ada7d49eedafd6d1a3560783ca20b0062c05e72fb5a1b7f539b33c9`；备份到
+  `evidence/AI-2048-2-android-fix-debug.apk`（更早的 APK 备份保留）。
+- `apksigner verify`：**Verifies**，v2 debug 签名；`aapt2 dump badging` 的
+  application-icon 已为 `res/mipmap-anydpi-v26/ic_launcher.xml`，三个 ABI 和
+  INTERNET 权限状态不变；`zipalign -c -P 16 -v 4` 通过（原生库 16 KB 对齐）。
 
 ## Android 模拟器运行期验证（API 35，2026-12-27）
 
@@ -193,12 +210,57 @@ build-tools 35 本地二进制（`android.aapt2FromMavenOverride`）。CMake 以
 - Android 端仍只有 API 35 x86_64 模拟器证据，无真机；无窗口 `-no-audio` 仍无法
   验证可听声音。上述限制与 2f7db56 阶段相同。
 
+### Android 11 启动崩溃复现与修复（2026-12-28，c178ea5）
+
+- **用户真机反馈**：安装后启动器图标不对，且打开时手机出现错误弹窗后退出。状态栏
+  图标修复见上节；崩溃在 Android 11 / API 30 x86_64 模拟器上稳定复现：旧 APK
+  （`301c46c6…33d6da`）启动直接 `FATAL EXCEPTION`：
+  `java.lang.NullPointerException: Attempt to invoke ... DecorView.getWindowInsetsController()
+  on a null object reference`，栈落在
+  `PhoneWindow.getInsetsController` → `MainActivity.applySystemBarStyle`（原第 130 行）
+  ← `MainActivity.onCreate`（原第 72 行）。日志
+  `evidence/android-api30-launch.log`。
+- **根因**：`MainActivity.onCreate()` 在调用 `setContentView(rootView)` 之前就执行
+  `applySystemBarStyle()`。Android 11 的 `PhoneWindow.getInsetsController()` 在
+  DecorView 尚未创建时会直接 NPE；API 28 走 legacy 分支不调用它，API 34/35 该行为
+  已不触发，所以之前的 API 35 模拟器测试没有发现。日志确认这是应用自身代码缺陷，
+  不是手机型号问题。
+- **修复**：先 `setContentView(rootView)` 安装 DecorView，再 `applySystemBarStyle()`，
+  最后 `requestApplyInsets()`；`NativeBridge` 构造与错误回退仍在独立 try/catch 内。
+  `AppTheme` 的 window/status/navigation 颜色改回原版桃色 `#CF8571` 并启用深色状态栏
+  图标，避免旧版 Android 的非 edge-to-edge 状态栏变成深色。`tests/android-shell.test.mjs`
+  新增静态回归：检查 setContentView 先于 applySystemBarStyle 且只调用一次，并检查
+  launcher icon 资源链与各密度尺寸；KIT 的 Web 测试从 3 个增加到 4 个。
+- **修复后验证**（同一 API 30 AVD、覆盖安装）：
+  - `am start -W` 返回 Activity 为 `MainActivity`，最终 `ResumedActivity` 仍是它；
+    logcat 无 `FATAL EXCEPTION` / `AndroidRuntime.*FATAL`，日志
+    `evidence/android-api30-after-crashfix.log`，截图 `android-api30-fixed.png`。
+  - Android 7（API 24）和 Android 9（API 28）也能启动，不再因缺失 DecorView 崩溃；
+    旧系统自带的 WebView 版本很老（API 28 为 66，API 30 为 83），缺少现代 CSS
+    `aspect-ratio` / flex gap 等，页面布局不完整，需更新系统 WebView；这不是本次
+    新增的启动崩溃。API 30 的旧 APK 崩溃、修复后不崩溃的对照已保留日志。
+  - Android 14（API 34，WebView 113）和 Android 15（API 35，WebView 124）上完整
+    渲染。API 34 截图 `evidence/android-api34-final.png`；API 34 验证了下拉菜单、
+    DevTools 鼠标指针、大分数自适应、真实触摸“AI下一步”tile 2→3 且
+    `aiChannel=native`，日志 `android-api34-dropdown-mouse.log`、
+    `android-api34-ui-check.log`；API 35 日志 `android-api35-after-crashfix.log`、
+    `android-api35-ui-check-final.log`。启动器图标截图
+    `evidence/android-api35-launcher-apps.png` 显示为橙底“2048”。
+- **旧 WebView 语法补丁**：API 28 的 WebView 66 曾对 `??` / `?.` 报
+  `SyntaxError: Unexpected token ?`。已将前端 4 处可选链/空值合并和
+  `replaceChildren()` 改成旧语法兼容写法；当前 API 28 不再报 SyntaxError。旧 WebView
+  仍受现代 CSS 限制，完整 UI 需要较新的系统 WebView（实测 API 34/35 可用）。
+
 ## 未完成/未验证（如实）
 
-- 没有 Android 真机；只在 API 35 x86_64 **模拟器**上验证。arm64-v8a/armeabi-v7a
-  已编译进 APK 但未实机运行；API 24–29 的 legacy inset 分支只通过编译，未运行测试。
+- 没有在用户真机上采集到 `adb logcat`；用户报告的启动崩溃已在 Android 11（API 30）
+  模拟器复现并修复，仍需用户在真机覆盖安装确认最终 APK。arm64-v8a/armeabi-v7a
+  已编译进 APK 但未实机运行；没有做 Android 真机与 Windows 的同种子逐局对拍。
 - AC-007 的设备运行期已补到：安装/启动/离线资产/真实触摸/原生 AI/edge-to-edge；
   **Android vs Windows 同种子逐局对拍仍未运行**（TEST-010），真机差异也未验证。
+- Android 模拟器启动矩阵：API 24、28、30、34、35；完整 UI/交互验证在 API 34（WebView
+  113）和 API 35（WebView 124）。API 24/28/30 的旧系统 WebView 页面无法完整排版，
+  真机上应使用较新的 Android System WebView；这不影响已修复的 API 30 启动崩溃。
 - 无窗口 `-no-audio` 模拟器无法验证实际可听声音；静音状态与音频节点调度已验证，
   仍建议在真机上用耳朵确认音量/鼓声输出。
 - 标准 TDL2048+ 在 Android 上仍不可用（权重/上游兼容性范围），已让 UI 显示明确错误。

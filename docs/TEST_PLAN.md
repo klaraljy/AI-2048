@@ -1,10 +1,10 @@
 ---
 id: AI2048-2-TEST-PLAN
-version: 0.4.0
-status: Draft — S5 candidate, awaiting user approval; frontend quality-gate rows updated 2026-12-27
+version: 0.5.0
+status: Draft — S5 candidate, awaiting user approval; Android icon/startup regression rows updated 2026-12-28
 owner: klaraljy
 stage: S5
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md, docs/WEB_UI.md, docs/ANDROID.md
 ---
 
@@ -15,32 +15,33 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 - Functional requirements: REQ-001..REQ-007、REQ-009..REQ-011（REQ-008 是 COULD，单独记录）。
 - Non-functional requirements: NFR-01..NFR-12 中已有证据的部分；离线/本地规则单一来源、
   确定性、资源/延迟、数据保护、文档可追。
-- Out of scope: 未实现的 EGTB 表（REQ-008 可选）、Android 真机运行（本轮只做了
-  x86_64 API 35 模拟器）、1000 局/400k SHOULD 冲刺、5/6-ply TDL。
-- Risks: 无 Android 真机，模拟器只有 x86_64 API 35 且以 `-no-audio` 运行（可听声音
-  未验证），Android vs Windows 同种子逐局对拍未做；TDL 4-ply 性能未达交互尝试；
-  用户实机试玩未做；UI 断连需手工重开；旧 `ai2048.best` 未迁移到新规则记录键。
+- Out of scope: 未实现的 EGTB 表（REQ-008 可选）、Android 真机 adb 日志采集（本轮用
+  API 24/28/30/34/35 x86_64 模拟器）、1000 局/400k SHOULD 冲刺、5/6-ply TDL。
+- Risks: 无 Android 真机；模拟器以 `-no-audio` 运行（可听声音未验证），旧系统自带
+  WebView 66/83 的 CSS 排版不完整，完整 UI 只在 API 34/35 的 WebView 113/124 验证；
+  Android vs Windows 同种子逐局对拍未做；TDL 4-ply 性能未达交互尝试；用户实机试玩未做；
+  UI 断连需手工重开；旧 `ai2048.best` 未迁移到新规则记录键。
 
 ## 2. Environment
 
 | Item | Value |
 |---|---|
 | OS/runtime | Windows 11 x64，Ryzen 5 5500U，15.34 GB RAM，CPU-only |
-| Hardware/capacity | 本机；无 Android 真机；Android Emulator 37.4.5 + API 35 x86_64 AVD `ai2048_test`（WHPX，AVD 数据在 `D:\Codex Tools\Android\avd`） |
+| Hardware/capacity | 本机；无 Android 真机；Android Emulator 37.4.5 + x86_64 系统镜像 API 24/28/30/34/35；保留 AVD `ai2048_test`（API35）与 `ai2048_api34`（API34）在 `D:\Codex Tools\Android\avd`，临时 API24/28/30 AVD 测后清理 |
 | Dependencies/tools | CMake 3.31.6、Ninja 1.12.1、MinGW g++ 13.1.0、clang-format/tidy 19.1.0、GTest 1.17.0、Gradle 8.11.1/AGP 8.7.2/NDK 29、JDK 21、Chrome、Android Emulator 37.4.5、WebView 124.0.6367.219、Node.js 24.13.0（前端语法/单测门禁） |
 | Test data | `benchmarks/seeds-v1-100.txt` SHA256 `f051bfe9de43f9a3f14f458c04339db1efe5bf3ccd4044b94a45f365ef7258c2`；1000 seed 文件存在但未跑确认 |
 | Real samples | 权重 `4x6patt.w`（缓存，805,306,497 B，SHA256 `aa5f89ecadb9ff6d5a78db0e3c608826f275089ca6d8fdb71243a195b1fa08f1`）；旧仓库 UI 只读；Android 样本为 AVD `ai2048_test`（x86_64 模拟器，无真机） |
-| Cleanup policy | 旧仓库只读；权重/日志/APK 备份留 `_tmp\AI-2048-2\evidence`；不推送远程 |
+| Cleanup policy | 旧本地仓库只读；权重/日志/APK 备份留 `_tmp\AI-2048-2\evidence`；源码与文档推送到原 `klaraljy/AI-2048` GitHub 仓库（不新建仓库、不强推历史） |
 
 ## 3. Layers
 
 | Layer | Scope | Command/Method | Owner |
 |---|---|---|---|
 | Unit | core 规则/PRNG/棋盘/Game/undo、AI、bench、protocol、session、move trace | CTest（KIT gate 内的 59 项） | AI |
-| Frontend gate | 浏览器 JS 语法、下拉焦点边界、输入目标排除、DOM 结构一致性 | `scripts/web-check.ps1`：`node --check` + 3 个 Node 测试文件 + 1 个语法负例；由 KIT 调用 | AI |
+| Frontend gate | 浏览器 JS 语法、下拉焦点边界、输入目标排除、DOM 结构一致性、Android 图标与启动顺序 | `scripts/web-check.ps1`：`node --check` + 4 个 Node 测试文件 + 1 个语法负例；由 KIT 调用 | AI |
 | Contract | protocol JSON、WebSocket、JNI `send/response`、`step` 动画轨迹、UI 传输 | Protocol/GameSession tests + `scripts/web-smoke.ps1` + CDP | AI |
 | Integration | Windows host + 用户原版 UI + TDL/Policy/Adversarial | Chrome CDP + host HTTP/WS smoke | AI |
-| End-to-end | 浏览器按键/撤销/AI/难度；Android APK | 真 Chrome CDP；Android API 35 模拟器安装/真实触摸/native AI | AI / 用户 |
+| End-to-end | 浏览器按键/撤销/AI/难度；Android APK | 真 Chrome CDP；Android API 24/28/30/34/35 模拟器启动，API34/35 完整 UI/触摸/native AI | AI / 用户 |
 | Real sample | 真实 TDL 权重、用户旧 UI 资产 | TDL 100 局基准 + 旧/新文件 hash 对比 | AI |
 | Performance/security | 延迟/峰值内存/固定种子；loopback + 无 INTERNET 权限 | benchmark JSON；APK badging/permissions；静态审查 | AI |
 
@@ -48,13 +49,13 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 
 | ID (TEST-###) | Requirement / Acceptance | Given | When | Then | Type | Result | Evidence (EVID-###) |
 |---|---|---|---|---|---|---|---|
-| TEST-001 | REQ-001 / AC-001 | 本机工具与干净工作树 | 运行 `scripts/kit-check.ps1 -Config both` | Debug/Release构建、59 CTest、format/tidy、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、3 个 Web 测试文件全部通过 | E2 | PASS | EVID-001 / EVID-020 / EVID-025 / EVID-030 |
+| TEST-001 | REQ-001 / AC-001 | 本机工具与干净工作树 | 运行 `scripts/kit-check.ps1 -Config both` | Debug/Release构建、59 CTest、format/tidy、4 个 C++/CTest 负例、8 个 Web 脚本语法、1 个 Web 语法负例、4 个 Web 测试文件全部通过 | E2 | PASS | EVID-001 / EVID-020 / EVID-025 / EVID-030 / EVID-034 |
 | TEST-002 | REQ-002 / AC-002 | 65536 行参考差分、RNG 黄金向量、Game/undo 重放、hell 确定性等 | CTest | 全过（59/59） | E2 | PASS | EVID-002 / EVID-020 |
 | TEST-003 | REQ-003 / AC-003 | 真实 `4x6patt.w`，std-v1，100 seeds，单线程 | TDL paired benchmark | 均分 393,240.56；配对差 388,250，95% CI [364,451.5,412,048.5]（正显著） | E3 | PASS（MUST）；SHOULD 1000 局/400k 未跑 | EVID-003 |
 | TEST-004 | REQ-004 / AC-004 | 同上 | JSON 报告 + 统计/延迟/工作集元数据 | seed hash/commit/ruleset/thread、均值/中位/分位/到达率/延迟/RSS 均在报告；复跑 threads=2 逐局一致 | E3 | PASS（100 局确认范围） | EVID-004 |
 | TEST-005 | REQ-005 / AC-005 | easy/hard 规则，seeds-v1-100 | Policy 100 局 d1/d2 + chance/reference tests | 生成权重/位置/数值枚举由 core 提供，非 TDL 0.9/0.1；报告均分 easy d1 5281.16、hard d1 4118.76、d2 10593/8603.32 | E2/E3 | PASS（自动化）；用户试玩待做 | EVID-005 |
 | TEST-006 | REQ-006 / AC-006 | 旧 UI 文件（只读旧仓）与当前 web/ | hash 对比 + Chrome CDP | 7 个旧资产 hash 完全相同；旧 UI 键盘/撤销/难度/AI 全部 CDP PASS；无 JS 规则回退 | E3 | PASS（自动化）；用户实机试玩待做 | EVID-006 |
-| TEST-007 | REQ-007 / AC-007 | Android 工程、Gradle wrapper、NDK | `scripts/android-build.ps1` + `apksigner`/`aapt2` | 离线构建成功；最终 APK 2,169,375 B、SHA256 `301c46c6…33d6da`，v2 debug 签名，3 ABI，无 INTERNET，12 web 资产同步 | E3 | PASS（构建/静态） | EVID-007 / EVID-024 / EVID-029 / EVID-033 |
+| TEST-007 | REQ-007 / AC-007 | Android 工程、Gradle wrapper、NDK | `scripts/android-build.ps1` + `apksigner`/`aapt2`/`zipalign` | 离线构建成功；最终 APK 2,170,251 B、SHA256 `599f1d53…b33c9`，v2 debug 签名，3 ABI，无 INTERNET，12 web 资产同步，16 KB 对齐通过 | E3 | PASS（构建/静态） | EVID-007 / EVID-024 / EVID-029 / EVID-033 / EVID-038 |
 | TEST-008 | REQ-007 / AC-007 | 模拟 `AI2048Native.send` 的 Chrome 页 | CDP 原生桥粘合 | native transport、hard Policy、undo、hell AI PASS；仅 JS 粘合不是设备运行 | E2 | PASS（模拟）；不代表 JNI 真机 | EVID-008 |
 | TEST-009 | REQ-007 / AC-007 | API 35 x86_64 模拟器 | `adb install/launch`、离线、真实触摸、JNI/AI、insets；同种子对拍另见 TEST-010 | 安装/启动/离线/触摸/native AI 通过（历史 NOT_AVAILABLE 记录保留；无真机/对拍） | E4 | PASS（模拟器运行期；真机未测） | EVID-009 / EVID-022 |
 | TEST-010 | REQ-007 / AC-007 | 同上 | Android vs Windows 同 seed 对局 | 同 ruleset/操作下同盘面/分数/终局 | E4 | NOT_RUN（模拟器运行已补，但跨端同种子对拍未做） | EVID-010 |
@@ -74,8 +75,11 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | TEST-024 | REQ-006 / AC-006（下拉真实鼠标） | 桌面 Chrome；首轮修复后用户反馈三个下拉都点不开 | CDP 真实鼠标 press/release/选择/点外；真实键盘 Enter/Arrow/Enter、Space/Escape；阻断 main.js 测原生回退 | 修复前 click 落到 HTML；修复后三个菜单真实鼠标均可开/选/关，键盘导航不误走子/AI，JS 未初始化时原生 select 仍可点可聚焦 | E3 | PASS | EVID-026 |
 | TEST-025 | REQ-006 / AC-006（输入层回归） | 桌面 Chrome + host 数学权重正常 | 真实鼠标拖拽棋盘、body 焦点 ArrowLeft、真实鼠标点 AI下一步 | 走子 tile 2→3、键盘走子 2→3、AI 按钮 2→3 且 channel=websocket | E3 | PASS | EVID-027 |
 | TEST-026 | REQ-007 / AC-007（Android 最终 APK） | API 35 x86_64 模拟器，覆盖安装 2f7db56 APK | 真实 adb 触摸三个下拉并选择；WebView CDP 鼠标指针开合；大分数/静音回归 | 三个控件加载新 JS；真实触摸与鼠标指针都正常；tile 不误动；大分数 24px 无裁切；mute false→true→false | E4 | PASS（模拟器；无真机/可听声音） | EVID-028 / EVID-029 |
-| TEST-027 | REQ-001 / 前端工程质量 | 纯 Node 24.13.0，无 npm 依赖 | 运行 `scripts/web-check.ps1`（KIT 内调用） | 8 个 web/js 脚本 `node --check` 通过；坏语法负例被拒；main-structure/input/frontend-boundaries 3 个测试文件通过 | E2 | PASS | EVID-030 |
+| TEST-027 | REQ-001 / 前端工程质量 | 纯 Node 24.13.0，无 npm 依赖 | 运行 `scripts/web-check.ps1`（KIT 内调用） | 8 个 web/js 脚本 `node --check` 通过；坏语法负例被拒；main-structure/input/frontend-boundaries/android-shell 4 个测试文件通过 | E2 | PASS | EVID-030 / EVID-034 |
 | TEST-028 | REQ-006/007（重构后回归） | 桌面 Chrome + API 35 模拟器，覆盖安装 caae4bf APK | 真实鼠标/键盘/原生回退；输入层拖拽/键盘/AI 按钮；Android 真实触摸三下拉+WebView 鼠标指针+大分数/静音 | 下拉、键盘、走子、AI、大分数、静音全部保持；模块拆分未改变 UI/行为 | E3/E4 | PASS（Android 仅模拟器） | EVID-031 / EVID-032 / EVID-033 |
+| TEST-029 | REQ-007（图标） | 桌面 `.ico`、旧项目 Android 资源、最终 APK | 对比图标生成脚本/各密度 PNG/adaptive XML；aapt2 badging；API35 launcher 截图 | Manifest 指向 `@mipmap/ic_launcher` + roundIcon；5 个密度 PNG/前景尺寸正确，与旧项目逐字节一致；桌面图标为橙底“2048”，不是蓝色占位矢量 | E3/E4 | PASS | EVID-035 / EVID-038 |
+| TEST-030 | REQ-007 / AC-007（API30 启动崩溃） | Android 11 API30 x86_64 模拟器；修复前 301c APK 与修复后 599f APK | 覆盖安装后 `am start -W`、logcat、Activity 前台状态 | 修复前：`PhoneWindow.getInsetsController` NullPointerException，`applySystemBarStyle` 先于 `setContentView`；修复后：无 FATAL、MainActivity resumed；API28/34/35 也通过启动回归 | E4 | PASS（模拟器；真机待确认） | EVID-036 |
+| TEST-031 | REQ-007 / AC-007（多版本 + 旧 WebView） | API24、28、30、34、35 x86_64 模拟器 | 启动矩阵；API28 WebView66 JS 解析；API34 WebView113 完整交互；API35 WebView124 完整回归 | API24/28/30 启动不崩但自带旧 WebView 的 CSS 排版不完整；移除 `??/?.` 与 `replaceChildren` 后 API28 不再 SyntaxError；API34/35 完整 UI、下拉、AI、大分数、静音通过 | E4 | PASS（模拟器；真机待确认） | EVID-037 |
 
 ## 5. Failure / Cancellation / Recovery
 
@@ -86,7 +90,7 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | AI 取消/状态改变 | 新局/走子/撤销跨 AI 请求 | 旧结果 `stale_ai` 且不改盘面 | host `generation`/`state_seq` 设计；旧 UI `stateEpoch` 保护；无独立端到端取消自动化 | 部分未测（NOT_RUN） |
 | 断连 | host 关闭或 WS 断开 | 显示错误，可重新打开页面 | 旧 UI `#notice` 显示错误；无自动重连，未自动化 | 部分未测（NOT_RUN） |
 | 撤销 | 所有四 ruleset，含 hell | 恢复精确前态，按钮可用 | Game/GameSession + CDP hell undo PASS | EVID-013 |
-| Android 真机缺失 | 无 Android 真机 | 如实记录，不伪报 | 仅有 AVD `ai2048_test` 的 x86_64 API 35 模拟器运行证据；无真机/同种子对拍 | EVID-022 |
+| Android 真机缺失 | 无 Android 真机 adb 连接 | 如实记录，不伪报 | 用户报告了真机启动崩溃；本轮在 API30 模拟器复现同一 NPE 并修复，另有 API24/28/34/35 模拟器启动/交互证据；仍缺真机 logcat 与最终复测 | EVID-036 / EVID-037 |
 
 ## 6. Real Samples / Skips
 
@@ -94,7 +98,7 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 |---|---|---|---|---|
 | TDL `4x6patt.w` | 真实标准 AI 基准 | 是（缓存） | PASS（100 seeds） | 权重未打包 Android；旧权重压缩下载曾中断 |
 | 用户旧 UI 资产 | 设计/动画/音效保真 | 是（旧仓只读） | PASS（hash 对比 + CDP） | 无用户人工视觉验收 |
-| Android APK | 离线运行 | 构建产物是 | E3 构建 + E4 模拟器安装/启动/离线/真实触摸/原生 AI | 没有真机；Android vs Windows 同种子对拍未做；模拟器 `-no-audio` 未验证可听声音 |
+| Android APK | 离线运行 | 构建产物是 | E3 构建 + E4 API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI、旧 WebView 启动矩阵 | 没有真机 logcat/用户复测；Android vs Windows 同种子对拍未做；旧 WebView 的 CSS 不完整；模拟器 `-no-audio` 未验证可听声音 |
 | EGTB Standalone | 可选上限探针 | 否 | NOT_RUN | COULD 非阻塞，未下载/未审批 |
 
 ## 7. Red Checks
@@ -113,6 +117,9 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | 脚本失败时原生控件整体失效 | 若 CSS 无条件对 select 设 pointer-events:none、HTML 预设 aria-hidden/tabindex=-1，菜单初始化失败后鼠标/键盘/读屏全断 | EVID-026 |
 | 下拉键盘操作误触游戏 | 若全局 keydown 不排除 `.ctl`/listbox/option 或 defaultPrevented，方向键/Space 同时走子或触发 AI | EVID-026 |
 | 前端没有进入 KIT | 若 `web-check.ps1` 未接入 KIT、或 `node --check`/测试/负例被移除，前端语法与边界断言不再被门禁保护 | EVID-030 |
+| Android 启动器图标被改错 | 若 `android:icon` 回到 `@drawable/...` 或不含旧版 mipmap/adaptive icon，`tests/android-shell.test.mjs` 会失败；API35 launcher 截图可见桌面同款橙底“2048” | EVID-035 |
+| Android 11 启动崩溃 | 若 `applySystemBarStyle()` 回到 `setContentView()` 之前，API30 会重新出现 `PhoneWindow.getInsetsController` NPE；`android-shell.test.mjs` 检查调用顺序与唯一性 | EVID-036 / EVID-034 |
+| 旧 WebView 解析失败 | 若前端重新使用 `??`、`?.` 或 `replaceChildren()`，API28 WebView66 会重新出现 `Unexpected token ?` | EVID-037 |
 
 ## 8. Acceptance
 
@@ -124,7 +131,7 @@ related: docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/IMPLEMENTATION_PLAN.md
 | REQ-004 / AC-004 | PASS（100 局） | E3 | 未做 1000 局；交互 AI p95 预算未重新冻结 |
 | REQ-005 / AC-005 | PASS（自动化）；hard TDL 3p 194,382.08；hard 4p 单探针；用户试玩待做 | E3 | 用户实际 hand 体验未签收；hard 4p 未 100 局确认 |
 | REQ-006 / AC-006 | PASS（自动化）；下拉已用桌面真实鼠标与键盘复验，前端已纳入 KIT 语法/Node 测试，用户试玩待做 | E3 | 无用户实机视觉验收；无可听声音复验（模拟器无声）；断连不自动重连 |
-| REQ-007 / AC-007 | PARTIAL（E3 构建 + E4 模拟器运行；安装/启动/离线/真实触摸/原生 AI 通过） | E3/E4 | 无 Android 真机；Android vs Windows 同种子对拍未做；`-no-audio` 模拟器未验证可听输出；TDL 不在 APK |
+| REQ-007 / AC-007 | PARTIAL（E3 构建 + E4 多版本模拟器；API30 崩溃修复、API34/35 完整 UI/真实触摸/原生 AI 通过） | E3/E4 | 无用户真机 logcat/复测；旧 WebView 的 CSS 仍不完整；Android vs Windows 同种子对拍未做；`-no-audio` 未验证可听输出；TDL 不在 APK |
 | REQ-008 / AC-008 | NOT_RUN（COULD） | E0 | 可选，不阻塞 |
 | REQ-009 / AC-009 | PARTIAL | E1 | HANDOFF/最终交付未完成（M9） |
 | REQ-010 / AC-010 | PASS（自动化） | E2/E3 | 用户试玩待做 |
